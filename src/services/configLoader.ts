@@ -137,6 +137,11 @@ export interface FrontendConfig {
     PHASE_LABEL?: string;
     /** Button that starts the local (site) approval; default "Start " + the phase name in a sentence ("Start local approval"). */
     START_LOCAL_APPROVAL_BUTTON_TEXT?: string;
+    /**
+     * Comma-separated project roles (ProjectRole) that see the phase steps beside the Status tab, e.g.
+     * "PROJECT_MANAGER_ADMIN,CREATOR". Default (absent, blank or no valid role): PROJECT_MANAGER_ADMIN only.
+     */
+    PHASE_STEPPER_PROJECT_ROLES?: string;
     [key: string]: unknown;
 }
 

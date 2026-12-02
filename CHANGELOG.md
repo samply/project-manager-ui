@@ -13,6 +13,11 @@ Needs the backend with the central approval committee (branch `feat/central-appr
   status column, tooltips, buttons and confirmations, "An email is sent to ..."), `GLANCE_PANEL_TITLE` ("At a
   Glance"), `SITES_PANEL_TITLE` (card "Status"), `PHASE_LABEL` ("Phase" in that card) and
   `START_LOCAL_APPROVAL_BUTTON_TEXT` (default "Start " + the name of the local approval phase)
+- Frontend variable `PHASE_STEPPER_PROJECT_ROLES`: the project roles that see the phase steps beside the Status tab
+  (comma-separated, e.g. `PROJECT_MANAGER_ADMIN,CREATOR`); default the project manager admin only, as before (P69,
+  wiki 59)
+- Draft, Summary step: a notice at the top lists each step with its missing mandatory fields (links to the step),
+  and "Complete the fields listed at the top to submit" beside the grey Submit button (P69, wiki 61)
 - Role central approval committee (`CENTRAL_APPROVAL_COMMITTEE`): acts for the whole request (accept, request
   changes, reads everything), never in the name of a site; its name comes from the frontend variable
   `CENTRAL_APPROVAL_COMMITTEE_NAME` (default "Central Approval Committee"), also in "An email is sent to ..."

@@ -16,8 +16,7 @@
     <div class="right-container" :class="{ 'with-draft-stepper': showsDraftStepper }">
       <div class="main-content">
         <div class="admin-view">
-          <aside class="left-container"
-                 v-if="projectRoles && projectRoles.includes(ProjectRole.PROJECT_MANAGER_ADMIN) && currentMenuStep === MenuStep.STATUS">
+          <aside class="left-container" v-if="showsPhaseStepper">
             <div class="vertical-stepper2">
               <div v-for="(projectState, index) in getProjectStates()" :key="index"
                    class="stepper-step2"
@@ -320,6 +319,22 @@
                       <label class="form-check-label" for="flexSwitchCheckDefault">Edit Fields</label>
                     </div>
                   </div>
+                  <!-- What still blocks Submit, at the top of the Summary step (CCE working group, wiki 61): the
+                       summary itself marks each missing field, but they can be far down. Amber, not red: the
+                       fields below already are red. -->
+                  <aside v-if="existsDraftDialog && isCurrentStep(DialogStep.SUMMARY) && summaryMissingFields().length > 0"
+                         class="summary-missing-notice" role="status">
+                    <i class="bi bi-exclamation-circle summary-missing-notice-icon" aria-hidden="true"></i>
+                    <div>
+                      <div class="summary-missing-notice-title">Before you can submit, please complete:</div>
+                      <ul class="summary-missing-notice-list">
+                        <li v-for="entry in summaryMissingFields()" :key="entry.step.id">
+                          <a href="#" @click.prevent="draftDialogStepper.setCurrentStep(entry.step.id)">{{ entry.step.displayName }}</a>:
+                          {{ entry.fields.join(', ') }}
+                        </li>
+                      </ul>
+                    </div>
+                  </aside>
                   <!-- Mandatory fields carry a *; "optional" is written only where a whole step or block
                        is optional (docs/mandatory-fields.md). -->
                   <div v-if="existsDraftDialog && !isCurrentStep(DialogStep.SUMMARY)" class="mandatory-legend"
@@ -537,6 +552,8 @@
 
                   <!-- Right: step counter + navigation -->
                   <div class="button-nav-right">
+                    <span v-if="!draftDialogStepper.hasNextStep && !hasProjectAllMandatoryFields"
+                          class="submit-missing-hint">Complete the fields listed at the top to submit</span>
                     <span class="step-counter">
                       Step {{ draftDialogStepper.currentSteps.indexOf(draftDialogStepper.currentStep ?? draftDialogStepper.currentSteps[0]) + 1 }} of {{ draftDialogStepper.currentSteps.length }}
                     </span>
@@ -1000,6 +1017,11 @@ export default defineComponent({
     showMoreActionsMenu(): boolean {
       return !this.isOnlyCreator && this.anyMoreActionVisible;
     },
+    // The phase steps beside the Status tab, for the roles of PHASE_STEPPER_PROJECT_ROLES
+    showsPhaseStepper(): boolean {
+      return this.currentMenuStep === ProjectViewMenuStep.STATUS
+          && this.projectRoles.some(role => this.phaseStepperProjectRoles.includes(role));
+    },
     // Red is for errors only: empty mandatory fields turn red once the user
     // has left the step and come back, never on the first visit.
     highlightMissingFields(): boolean {
@@ -1334,6 +1356,7 @@ export default defineComponent({
       // Whether each site (bridgehead id) has its local approval; null without the local approval step
       localApprovals: null as Record<string, boolean> | null,
       localApprovalRequired: false,
+      phaseStepperProjectRoles: [ProjectRole.PROJECT_MANAGER_ADMIN] as ProjectRole[],
       hasProjectAllMandatoryFields: false,
       tooltipTextForCreateButton: '',
       canShowBridgeheadAdminButtons: false,
@@ -1437,6 +1460,7 @@ export default defineComponent({
     this.fetchFeasibilityConfig();
     this.fetchFormFieldDescriptionCollapsedLines();
     this.fetchSummarySpacing();
+    this.fetchPhaseStepperProjectRoles();
     this.fetchConfiguredCommitteeName();
     this.fetchCreatedAtDisplayFormat();
     // Backstop alongside the ResizeObserver above: a plain window resize
@@ -2072,6 +2096,16 @@ export default defineComponent({
       this.configuredCommitteeName = (await getConfig()).CENTRAL_APPROVAL_COMMITTEE_NAME?.trim() ?? '';
     },
 
+    // The project roles that see the phase steps (frontend variable PHASE_STEPPER_PROJECT_ROLES); unknown names are
+    // ignored, and without any valid role only the project manager admin sees them, as before.
+    async fetchPhaseStepperProjectRoles() {
+      const configuredRoles = ((await getConfig()).PHASE_STEPPER_PROJECT_ROLES ?? '')
+          .split(',')
+          .map(role => role.trim())
+          .filter((role): role is ProjectRole => Object.values(ProjectRole).includes(role as ProjectRole));
+      this.phaseStepperProjectRoles = configuredRoles.length > 0 ? configuredRoles : [ProjectRole.PROJECT_MANAGER_ADMIN];
+    },
+
     async fetchSummarySpacing() {
       this.summaryCompact = (await getConfig()).SUMMARY_SPACING === SummarySpacing.COMPACT;
     },
@@ -2172,7 +2206,7 @@ export default defineComponent({
                 this.hasNotAllowedValue(field))
             .reduce((acc, field) => {
               const title = field.titleDisplayName ?? field.title;
-              const label = (field.labelDisplayName ?? field.label) +
+              const label = this.formFieldDisplayName(field) +
                   (this.hasNotAllowedValue(field) ? ' (value not allowed)' : '');
 
               if (!acc[title]) acc[title] = [];
@@ -2261,11 +2295,18 @@ export default defineComponent({
     // shown (it can be configured onto another step). Kept apart from
     // groupedMissingFields, which also feeds the Create button's tooltip.
     fetchMissingFixedFieldSteps(): Set<string> {
-      const steps = new Set<string>();
+      return new Set(this.fetchMissingFixedFields().keys());
+    },
+
+    // The missing mandatory fixed fields by the step that shows them: step id -> the fields' names as shown
+    fetchMissingFixedFields(): Map<string, string[]> {
+      const steps = new Map<string, string[]>();
       const project = this.project;
       if (!project) return steps;
+      const add = (stepId: string, key: FixedFormFieldKey) =>
+          steps.set(stepId, [...(steps.get(stepId) ?? []), this.fixedFieldDisplayName(key)]);
       const addIfMissing = (missing: boolean, key: FixedFormFieldKey, defaultStep: string) => {
-        if (missing) steps.add(this.getFixedFieldDialogStep(key, defaultStep));
+        if (missing) add(this.getFixedFieldDialogStep(key, defaultStep), key);
       };
 
       addIfMissing(!this.hasConfiguredInactiveFixedField(FixedFormFieldKey.PROJECT_TITLE) &&
@@ -2276,8 +2317,39 @@ export default defineComponent({
           FixedFormFieldKey.QUERIED_SITES, FixedDialogStep.QUERY);
       addIfMissing(!this.hasMeaningfulValue(project.queryFormat), FixedFormFieldKey.QUERY_FORMAT, FixedDialogStep.QUERY);
 
-      if (!hasValidOutputs(project)) steps.add(this.fetchOutputsStepId());
+      if (!hasValidOutputs(project)) {
+        const outputsStep = this.fetchOutputsStepId();
+        add(outputsStep, outputsStep === this.getFixedFieldDialogStep(FixedFormFieldKey.OUTPUT_FORMAT, FixedDialogStep.CUSTOM)
+            ? FixedFormFieldKey.OUTPUT_FORMAT : FixedFormFieldKey.PROJECT_CONFIGURATION);
+      }
       return steps;
+    },
+
+    // A form field's name in the lists of missing fields. A checkbox without a name of its own (e.g. a declaration)
+    // is named by its text, shortened.
+    formFieldDisplayName(field: FormField): string {
+      const name = (field.labelDisplayName ?? field.label ?? '').trim();
+      if (name) return name;
+      const text = (field.allowedValues?.[0]?.displayName ?? '').trim();
+      return text.length > 60 ? `${text.slice(0, 60).trimEnd()}…` : text || field.label;
+    },
+
+    // A fixed field's name as the form shows it (a configuration can rename it), else its key in words
+    fixedFieldDisplayName(key: FixedFormFieldKey): string {
+      return this.projectFields.find(field => field.fixedFieldKey === key)?.fieldKey
+          ?? key.charAt(0) + key.slice(1).toLowerCase().replaceAll('_', ' ');
+    },
+
+    // The Summary's list of what blocks Submit: each step with its missing mandatory fields, in the steps' order
+    summaryMissingFields(): { step: DialogStep, fields: string[] }[] {
+      const fixedFields = this.fetchMissingFixedFields();
+      return this.draftDialogStepper.currentSteps
+          .filter(step => step.id !== FixedDialogStep.SUMMARY)
+          .map(step => ({
+            step,
+            fields: [...(fixedFields.get(step.id) ?? []), ...(this.groupedMissingFields[step.displayName] ?? [])]
+          }))
+          .filter(entry => entry.fields.length > 0);
     },
 
     // The outputs are edited in the Custom step, which only a PM admin with a
@@ -4332,7 +4404,7 @@ export default defineComponent({
   }
 }
 
-/* PM-Admin phase stepper: beside the content column, as wide as its labels
+/* Phase stepper (roles of PHASE_STEPPER_PROJECT_ROLES): beside the content column, as wide as its labels
  * ("CENTRAL_APPROVAL", "FINISHED"), so it sits a fixed gap from the cards instead of
  * drifting off into the margin. */
 .left-container {
@@ -4873,6 +4945,44 @@ export default defineComponent({
   color: var(--status-danger-color);
 }
 
+/* What blocks Submit, at the top of the Summary step: amber like "in progress", so it stands out without adding
+ * another red to the red missing fields below. */
+.summary-missing-notice {
+  margin: 0 var(--form-inset) var(--space-4);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #f0d48a;
+  border-radius: 6px;
+  background: #fff8e1;
+  color: #5c4400;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.summary-missing-notice-icon {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+  color: #b7791f;
+  font-size: 1rem;
+}
+.summary-missing-notice-title {
+  font-weight: 600;
+}
+.summary-missing-notice-list {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.2rem;
+}
+.summary-missing-notice-list a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.submit-missing-hint {
+  margin-right: var(--space-3);
+  color: #8a5a00;
+  font-size: 0.85rem;
+}
 .missing-fields, .missing-fields .stepper-step-header {
   color: var(--status-danger-color);
 }

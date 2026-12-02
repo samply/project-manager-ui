@@ -122,8 +122,26 @@ export interface FrontendConfig {
      * Any other value or absent: a missing local approval is shown as "not provided".
      */
     LOCAL_APPROVAL_REQUIRED?: string;
-    /** Name of the central approval committee shown to the users (CCE: "CCE Central Committee"); default "Central Approval Committee". */
+    /** Name of the central approval committee shown to the users (CCE: "CCE Central Initial Review Committee"); default "Central Approval Committee". */
     CENTRAL_APPROVAL_COMMITTEE_NAME?: string;
+    // Renamable UI texts (uiTexts.ts); each defaults to today's text when absent or blank.
+    /** Name of a phase, PROJECT_STATE_LABEL_<STATE> for any state (e.g. PROJECT_STATE_LABEL_LOCAL_APPROVAL="Site approval"). */
+    PROJECT_STATE_LABEL_REVIEW?: string;
+    PROJECT_STATE_LABEL_CENTRAL_APPROVAL?: string;
+    PROJECT_STATE_LABEL_LOCAL_APPROVAL?: string;
+    /** Title of the request's summary card in the Status tab; default "At a Glance". */
+    GLANCE_PANEL_TITLE?: string;
+    /** Title of the card with the progress of the sites in the Status tab; default "Status". */
+    SITES_PANEL_TITLE?: string;
+    /** Label of the request's phase in the summary card; default "Phase". */
+    PHASE_LABEL?: string;
+    /** Button that starts the local (site) approval; default "Start " + the phase name in a sentence ("Start local approval"). */
+    START_LOCAL_APPROVAL_BUTTON_TEXT?: string;
+    /**
+     * Comma-separated project roles (ProjectRole) that see the phase steps beside the Status tab, e.g.
+     * "PROJECT_MANAGER_ADMIN,CREATOR". Default (absent, blank or no valid role): PROJECT_MANAGER_ADMIN only.
+     */
+    PHASE_STEPPER_PROJECT_ROLES?: string;
     [key: string]: unknown;
 }
 

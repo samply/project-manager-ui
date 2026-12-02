@@ -5,6 +5,7 @@ import {
   ProjectState,
   UserProjectState
 } from "@/services/projectManagerBackendService";
+import {projectStateInSentence, projectStateLabel} from "@/services/uiTexts";
 
 // Shared classification for the "lifecycle pipeline" visual pattern used by
 // both ProjectView.vue's single-bridgehead Status card and
@@ -92,9 +93,10 @@ export function classifyLocalApproval(exists: boolean, projectState: ProjectStat
     { classification: PipelineClassification, tooltip?: string } {
   if (exists) return {classification: 'done'};
   if (!projectState || !LOCAL_APPROVAL_EXPECTED_STATES.includes(projectState)) return {classification: 'grey'};
+  // The deployment's name of the phase (uiTexts.ts): "Local approval missing", "No local approval provided"
   return required
-      ? {classification: 'failed', tooltip: 'Local approval missing'}
-      : {classification: 'not_required', tooltip: 'No local approval provided'};
+      ? {classification: 'failed', tooltip: `${projectStateLabel(ProjectState.LOCAL_APPROVAL)} missing`}
+      : {classification: 'not_required', tooltip: `No ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)} provided`};
 }
 
 // "Next" is the first still-grey (untouched) step found after the last step

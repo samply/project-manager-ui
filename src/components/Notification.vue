@@ -7,9 +7,9 @@ import {
   ProjectManagerBackendService,
   ProjectManagerContext,
   PmRequestParameter,
-  ProjectState,
-  projectStateLabel
+  ProjectState
 } from "@/services/projectManagerBackendService";
+import {projectStateLabel} from "@/services/uiTexts";
 import {ProjectViewQueryParameter} from "@/services/frontendRoutes";
 import {Options, Vue} from "vue-class-component";
 import {DisplayFormatKey, formatDisplayDate, resolveDisplayFormatKey} from "@/services/displayFormatService";

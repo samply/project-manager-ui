@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ## [Unreleased]
 Needs the backend with the central approval committee (branch `feat/central-approval-committee`): release together.
 ### Added
+- Renamable UI texts (frontend variables, ops plan P69; each defaults to today's text):
+  `PROJECT_STATE_LABEL_<STATE>` (the name of a phase everywhere: stepper, phase pill, dashboard, notifications,
+  status column, tooltips, buttons and confirmations, "An email is sent to ..."), `GLANCE_PANEL_TITLE` ("At a
+  Glance"), `SITES_PANEL_TITLE` (card "Status"), `PHASE_LABEL` ("Phase" in that card) and
+  `START_LOCAL_APPROVAL_BUTTON_TEXT` (default "Start " + the name of the local approval phase)
+- Frontend variable `PHASE_STEPPER_PROJECT_ROLES`: the project roles that see the phase steps beside the Status tab
+  (comma-separated, e.g. `PROJECT_MANAGER_ADMIN,CREATOR`); default the project manager admin only, as before (P69,
+  wiki 59)
+- Draft, Summary step: a notice at the top lists each step with its missing mandatory fields (links to the step),
+  and "Complete the fields listed at the top to submit" beside the grey Submit button (P69, wiki 61)
 - Role central approval committee (`CENTRAL_APPROVAL_COMMITTEE`): acts for the whole request (accept, request
   changes, reads everything), never in the name of a site; its name comes from the frontend variable
   `CENTRAL_APPROVAL_COMMITTEE_NAME` (default "Central Approval Committee"), also in "An email is sent to ..."
@@ -17,6 +27,11 @@ Needs the backend with the central approval committee (branch `feat/central-appr
   the note that the lists give emails, not the role (that needs the group in the login); entries set in the
   configuration are marked and cannot be removed here
 ### Changed
+- The stepper of the request takes the phase names from the same place as the rest of the UI (so they follow
+  `PROJECT_STATE_LABEL_<STATE>`); still shown in upper case
+- "Request changes" in the central approval: the confirmation says that the request has to pass the first phase
+  (review) again
+- Dashboard filters in sentence case, like the notification filters ("All phases", "All applicants", "All sites")
 - "Edit Fields" is shown only when at least one field can be saved (the backend decides by phase, role and site),
   and in edit mode a field shows its inputs only when its own save action is allowed
 - Notifications: a message (reject, request changes, ...) keeps its line breaks

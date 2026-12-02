@@ -10,7 +10,8 @@
 // which genuinely differs (a table row vs. a single-record label/value
 // strip) and isn't worth forcing into one shared component.
 import {defineComponent, PropType} from "vue";
-import {ProjectState, projectStateLabel} from "@/services/projectManagerBackendService";
+import {ProjectState} from "@/services/projectManagerBackendService";
+import {projectStateLabel} from "@/services/uiTexts";
 
 export default defineComponent({
   name: "PhasePill",

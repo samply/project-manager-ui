@@ -797,7 +797,7 @@ import {
   canActForWholeProject,
   toBridgeheadRoles
 } from "@/services/bridgeheadRoles";
-import {BridgeheadOverviewHeader} from "@/services/BridgeheadOverviewHeaders";
+import {BridgeheadOverviewHeader, StatusStepKey} from "@/services/BridgeheadOverviewHeaders";
 import {
   assignPipelineVisuals,
   classifyLocalApproval,
@@ -860,7 +860,7 @@ interface PipelineSubStep {
 }
 
 interface PipelineStep {
-  key: string;
+  key: StatusStepKey;
   label: string;
   visual: PipelineStepVisual;
   tooltip?: string;
@@ -1080,7 +1080,7 @@ export default defineComponent({
       // assignPipelineVisuals() then does the shared
       // done/failed/warning/not_required -> next/future pass (see
       // pipelineStatus.ts for both).
-      const classifiedSteps: { key: string; label: string; classification: PipelineClassification; tooltip?: string; downloadAction?: Action; subSteps?: PipelineSubStep[] }[] = [];
+      const classifiedSteps: { key: StatusStepKey; label: string; classification: PipelineClassification; tooltip?: string; downloadAction?: Action; subSteps?: PipelineSubStep[] }[] = [];
 
       // The ethics vote has no failure state, only "not required" vs.
       // "received" - classified separately from warning/amber (which is
@@ -1088,7 +1088,7 @@ export default defineComponent({
       // things: nothing to do here vs. something's happening, check on it.
       const votumDone = this.existsVotum || this.existsVotumForAllBridgeheads;
       classifiedSteps.push({
-        key: 'votum',
+        key: StatusStepKey.VOTUM,
         label: BridgeheadOverviewHeader.VOTUM,
         classification: votumDone ? 'done' : 'not_required',
         tooltip: votumDone ? undefined : 'No ethics vote required',
@@ -1101,7 +1101,7 @@ export default defineComponent({
       if (this.localApprovals) {
         const existsLocalApproval = this.localApprovals[this.statusBridgehead.bridgehead] === true;
         classifiedSteps.push({
-          key: 'local_approval',
+          key: StatusStepKey.LOCAL_APPROVAL,
           label: projectStateLabel(ProjectState.LOCAL_APPROVAL),
           ...classifyLocalApproval(existsLocalApproval, this.project?.state, this.localApprovalRequired),
           downloadAction: existsLocalApproval ? Action.DOWNLOAD_LOCAL_APPROVAL_ACTION : undefined
@@ -1118,7 +1118,7 @@ export default defineComponent({
       else if (teilerClassifications.length > 0 && teilerClassifications.every(c => c === 'done')) teilerClassification = 'done';
       else teilerClassification = 'grey';
       classifiedSteps.push({
-        key: 'teiler',
+        key: StatusStepKey.TEILER,
         label: BridgeheadOverviewHeader.TEILER,
         classification: teilerClassification,
         tooltip: this.mergedQueryStates.map(group => `${group.types.join(', ')}: ${describeQueryState(group.state)}`).join(' | ') || undefined,
@@ -1135,7 +1135,7 @@ export default defineComponent({
       });
 
       classifiedSteps.push({
-        key: 'user_access',
+        key: StatusStepKey.USER_ACCESS,
         label: BridgeheadOverviewHeader.USER_ACCESS,
         classification: classifyStateCircle(this.statusBridgehead?.state),
         tooltip: this.statusBridgehead?.state ?? undefined
@@ -1143,8 +1143,8 @@ export default defineComponent({
 
       if (this.dataShieldStatus) {
         classifiedSteps.push({
-          key: 'datashield',
-          label: 'DataSHIELD Status',
+          key: StatusStepKey.DATASHIELD,
+          label: BridgeheadOverviewHeader.DATASHIELD_STATUS,
           classification: classifyStateCircle(this.dataShieldStatus.project_status),
           tooltip: this.dataShieldStatus.project_status
         });
@@ -1152,24 +1152,24 @@ export default defineComponent({
 
       if (hasProjectType(this.project, ProjectType.RESEARCH_ENVIRONMENT)) {
         classifiedSteps.push({
-          key: 'research_environment_files',
-          label: 'Files in Research Environment',
+          key: StatusStepKey.RESEARCH_ENVIRONMENT_FILES,
+          label: BridgeheadOverviewHeader.RESEARCH_ENVIRONMENT_FILES,
           classification: this.areExportFilesTransferredToResearchEnvironment ? 'done' : 'grey'
         });
       }
 
       if (this.statusBridgeheadUser) {
         classifiedSteps.push({
-          key: 'user_acceptance',
+          key: StatusStepKey.USER_ACCEPTANCE,
           label: (hasProjectType(this.project, ProjectType.DATASHIELD) && this.project?.state !== ProjectState.FINAL)
-              ? 'Script Acceptance' : 'Results Acceptance',
+              ? BridgeheadOverviewHeader.SCRIPT_ACCEPTANCE : BridgeheadOverviewHeader.RESULTS_ACCEPTANCE,
           classification: classifyStateCircle(this.statusBridgeheadUser.projectState),
           tooltip: this.statusBridgeheadUser.projectState
         });
       }
 
       classifiedSteps.push({
-        key: 'creator_acceptance',
+        key: StatusStepKey.CREATOR_ACCEPTANCE,
         label: BridgeheadOverviewHeader.APPLICANT_RESULTS_ACCEPTANCE,
         classification: classifyStateCircle(creatorAcceptance),
         tooltip: creatorAcceptance ? describeCreatorStatus(creatorAcceptance) : undefined
@@ -1177,7 +1177,7 @@ export default defineComponent({
 
       const reportDone = this.existsFinalReport || this.existsPublication;
       classifiedSteps.push({
-        key: 'report',
+        key: StatusStepKey.REPORT,
         label: BridgeheadOverviewHeader.REPORT_OR_PUBLICATION,
         classification: reportDone ? 'done' : 'grey',
         downloadAction: reportDone

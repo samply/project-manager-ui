@@ -1,4 +1,4 @@
-import {EmailRecipientType} from "@/services/projectManagerBackendService";
+import {EmailRecipientType, ProjectState} from "@/services/projectManagerBackendService";
 import {DEFAULT_CENTRAL_APPROVAL_COMMITTEE_NAME} from "@/services/configLoader";
 import {projectStateInSentence} from "@/services/uiTexts";
 
@@ -34,7 +34,7 @@ function recipientText(type: EmailRecipientType, committeeName: string): string 
         case EmailRecipientType.CENTRAL_APPROVAL_COMMITTEE:
             return `the ${committeeName}`;
         case EmailRecipientType.BRIDGEHEAD_APPROVAL_CONTACTS:
-            return `the ${projectStateInSentence('LOCAL_APPROVAL')} contacts of the sites`;
+            return `the ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)} contacts of the sites`;
         default:
             return RECIPIENT_TEXTS[type];
     }

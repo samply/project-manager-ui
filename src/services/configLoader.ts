@@ -122,7 +122,7 @@ export interface FrontendConfig {
      * Any other value or absent: a missing local approval is shown as "not provided".
      */
     LOCAL_APPROVAL_REQUIRED?: string;
-    /** Name of the central approval committee shown to the users (CCE: "CCE Central Initial Review Committee"); default "Central Approval Committee". */
+    /** Name of the central approval committee shown to the users (CCE: "CCE Data Access Committee"); default "Central Approval Committee". */
     CENTRAL_APPROVAL_COMMITTEE_NAME?: string;
     // Renamable UI texts (uiTexts.ts); each defaults to today's text when absent or blank.
     /** Name of a phase, PROJECT_STATE_LABEL_<STATE> for any state (e.g. PROJECT_STATE_LABEL_LOCAL_APPROVAL="Site approval"). */

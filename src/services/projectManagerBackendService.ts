@@ -272,9 +272,6 @@ export enum ProjectState {
     ARCHIVED = "ARCHIVED"
 }
 
-// The name of a phase as the users see it ("CENTRAL_APPROVAL" -> "Central approval", renamable per deployment):
-// see uiTexts.ts.
-export {projectStateLabel} from "@/services/uiTexts";
 
 export enum ProjectSortField {
     TITLE = "title",

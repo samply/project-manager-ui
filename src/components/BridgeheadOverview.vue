@@ -81,7 +81,6 @@ import {
   ProjectManagerBackendService,
   ProjectManagerContext,
   ProjectState,
-  projectStateLabel,
   ProjectType,
   UserProjectState
 } from "@/services/projectManagerBackendService";
@@ -89,8 +88,9 @@ import DownloadButton from "@/components/DownloadButton.vue";
 import BridgeheadContacts from "@/components/BridgeheadContacts.vue";
 import '@/assets/styles/state-circle.css'
 import {PropType, watch} from "vue";
-import {BridgeheadOverviewHeader} from "@/services/BridgeheadOverviewHeaders";
+import {BridgeheadOverviewHeader, StatusStepKey} from "@/services/BridgeheadOverviewHeaders";
 import {BatchEntry} from "@/services/actionsBatch";
+import {projectStateLabel} from "@/services/uiTexts";
 import {
   assignPipelineVisuals,
   classifyLocalApproval,
@@ -103,7 +103,7 @@ import {
 } from "@/services/pipelineStatus";
 
 interface TimelineStepDef {
-  key: string;
+  key: StatusStepKey;
   label: string;
 }
 
@@ -114,7 +114,7 @@ interface TimelineSubStep {
 }
 
 interface ClassifiedTimelineStep {
-  key: string;
+  key: StatusStepKey;
   label: string;
   classification: PipelineClassification;
   tooltip?: string;
@@ -123,7 +123,7 @@ interface ClassifiedTimelineStep {
 }
 
 interface TimelineStep {
-  key: string;
+  key: StatusStepKey;
   label: string;
   visual: PipelineStepVisual;
   tooltip?: string;
@@ -204,7 +204,6 @@ export default class BridgeheadOverview extends Vue {
     return `${projectStateLabel(ProjectState.LOCAL_APPROVAL)} contacts`;
   }
 
-  DATASHIELD_STATUS_HEADER = 'DataSHIELD Status';
 
   // noinspection SpellCheckingInspection
   existsVotums: boolean[] = [];
@@ -256,16 +255,16 @@ export default class BridgeheadOverview extends Vue {
   // not something introduced here.
   get stepDefs(): TimelineStepDef[] {
     const defs: TimelineStepDef[] = [
-      {key: 'votum', label: BridgeheadOverviewHeader.VOTUM},
-      ...(this.localApprovals ? [{key: 'local_approval', label: projectStateLabel(ProjectState.LOCAL_APPROVAL)}] : []),
-      {key: 'teiler', label: BridgeheadOverviewHeader.TEILER}
+      {key: StatusStepKey.VOTUM, label: BridgeheadOverviewHeader.VOTUM},
+      ...(this.localApprovals ? [{key: StatusStepKey.LOCAL_APPROVAL, label: projectStateLabel(ProjectState.LOCAL_APPROVAL)}] : []),
+      {key: StatusStepKey.TEILER, label: BridgeheadOverviewHeader.TEILER}
     ];
     if (hasProjectType(this.project, ProjectType.DATASHIELD)) {
-      defs.push({key: 'datashield', label: this.DATASHIELD_STATUS_HEADER});
+      defs.push({key: StatusStepKey.DATASHIELD, label: BridgeheadOverviewHeader.DATASHIELD_STATUS});
     }
-    defs.push({key: 'user_access', label: BridgeheadOverviewHeader.USER_ACCESS});
-    defs.push({key: 'creator_acceptance', label: BridgeheadOverviewHeader.APPLICANT_RESULTS_ACCEPTANCE});
-    defs.push({key: 'report', label: BridgeheadOverviewHeader.REPORT_OR_PUBLICATION});
+    defs.push({key: StatusStepKey.USER_ACCESS, label: BridgeheadOverviewHeader.USER_ACCESS});
+    defs.push({key: StatusStepKey.CREATOR_ACCEPTANCE, label: BridgeheadOverviewHeader.APPLICANT_RESULTS_ACCEPTANCE});
+    defs.push({key: StatusStepKey.REPORT, label: BridgeheadOverviewHeader.REPORT_OR_PUBLICATION});
     return defs;
   }
 
@@ -288,7 +287,7 @@ export default class BridgeheadOverview extends Vue {
     const hasOwnVotum = this.existsVotums.length > 0 && this.existsVotums[bridgeheadIndex];
     const votumDone = hasOwnVotum || this.existsVotumForAllBridgeheads;
     steps.push({
-      key: 'votum',
+      key: StatusStepKey.VOTUM,
       label: BridgeheadOverviewHeader.VOTUM,
       classification: votumDone ? 'done' : 'not_required',
       tooltip: votumDone ? undefined : 'No ethics vote required',
@@ -300,7 +299,7 @@ export default class BridgeheadOverview extends Vue {
     if (this.localApprovals) {
       const exists = this.localApprovals[bridgehead.bridgehead] === true;
       steps.push({
-        key: 'local_approval',
+        key: StatusStepKey.LOCAL_APPROVAL,
         label: projectStateLabel(ProjectState.LOCAL_APPROVAL),
         ...classifyLocalApproval(exists, this.project?.state, this.localApprovalRequired),
         downloadAction: exists ? Action.DOWNLOAD_LOCAL_APPROVAL_ACTION : undefined
@@ -318,7 +317,7 @@ export default class BridgeheadOverview extends Vue {
     else if (teilerClassifications.length > 0 && teilerClassifications.every(c => c === 'done')) teilerClassification = 'done';
     else teilerClassification = 'grey';
     steps.push({
-      key: 'teiler',
+      key: StatusStepKey.TEILER,
       label: BridgeheadOverviewHeader.TEILER,
       classification: teilerClassification,
       tooltip: teilerGroups.map(group => `${group.types.join(', ')}: ${describeQueryState(group.state)}`).join(' | ') || undefined,
@@ -337,15 +336,15 @@ export default class BridgeheadOverview extends Vue {
     if (hasProjectType(this.project, ProjectType.DATASHIELD)) {
       const status = this.dataShieldStatusArray[bridgeheadIndex];
       steps.push({
-        key: 'datashield',
-        label: this.DATASHIELD_STATUS_HEADER,
+        key: StatusStepKey.DATASHIELD,
+        label: BridgeheadOverviewHeader.DATASHIELD_STATUS,
         classification: classifyStateCircle(status?.project_status),
         tooltip: status?.project_status
       });
     }
 
     steps.push({
-      key: 'user_access',
+      key: StatusStepKey.USER_ACCESS,
       label: BridgeheadOverviewHeader.USER_ACCESS,
       classification: classifyStateCircle(bridgehead?.state),
       tooltip: bridgehead?.state ?? undefined
@@ -353,7 +352,7 @@ export default class BridgeheadOverview extends Vue {
 
     const creatorStatus = this.getCreatorStatusForBridgehead(bridgehead);
     steps.push({
-      key: 'creator_acceptance',
+      key: StatusStepKey.CREATOR_ACCEPTANCE,
       label: BridgeheadOverviewHeader.APPLICANT_RESULTS_ACCEPTANCE,
       classification: classifyStateCircle(creatorStatus),
       tooltip: creatorStatus ? describeCreatorStatus(creatorStatus) : undefined
@@ -364,7 +363,7 @@ export default class BridgeheadOverview extends Vue {
     // matching the original table's behavior for this column.
     const reportDone = this.existsFinalReport || this.existsPublication;
     steps.push({
-      key: 'report',
+      key: StatusStepKey.REPORT,
       label: BridgeheadOverviewHeader.REPORT_OR_PUBLICATION,
       classification: reportDone ? 'done' : 'grey',
       downloadAction: reportDone

@@ -117,11 +117,11 @@ import {
   ProjectManagerContext,
   ProjectSortField,
   ProjectState,
-  projectStateLabel,
   Site,
   User
 } from "@/services/projectManagerBackendService";
 import {ProjectViewQueryParameter} from "@/services/frontendRoutes";
+import {projectStateLabel} from "@/services/uiTexts";
 import NotificationBox from "@/components/Notification.vue";
 import PhasePill from "@/components/PhasePill.vue";
 import {DisplayFormatKey, formatDisplayDate, resolveDisplayFormatKey} from "@/services/displayFormatService";

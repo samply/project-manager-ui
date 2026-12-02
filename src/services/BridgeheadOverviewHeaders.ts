@@ -5,6 +5,7 @@ export const FRONTEND_VARIABLES_PATH = "/frontend/variables";
 export enum BridgeheadOverviewHeader {
   SITES = 'Sites',
   VOTUM = 'Ethic vote',
+  // Shown under the deployment's name of the phase (projectStateLabel(ProjectState.LOCAL_APPROVAL), uiTexts.ts)
   LOCAL_APPROVAL = 'Local approval',
   TEILER = 'Data export authorised',
   USER_ACCESS = 'Data accessible',

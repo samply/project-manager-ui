@@ -272,12 +272,9 @@ export enum ProjectState {
     ARCHIVED = "ARCHIVED"
 }
 
-// "DRAFT" -> "Draft", "CENTRAL_APPROVAL" -> "Central approval". Shared so ProjectDashboard.vue's filter dropdown and
-// Phase column, and ProjectView.vue/PhasePill.vue's "At a Glance" Phase
-// cell, can't drift apart on the wording.
-export function projectStateLabel(state: ProjectState): string {
-    return state.charAt(0) + state.slice(1).toLowerCase().replaceAll("_", " ");
-}
+// The name of a phase as the users see it ("CENTRAL_APPROVAL" -> "Central approval", renamable per deployment):
+// see uiTexts.ts.
+export {projectStateLabel} from "@/services/uiTexts";
 
 export enum ProjectSortField {
     TITLE = "title",

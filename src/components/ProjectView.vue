@@ -34,7 +34,7 @@
                        :class="['stepper-line2', { 'stepper-line2--done': index < getProjectStates().indexOf(project?.state ?? projectState) }]"></div>
                 </div>
                 <div class="stepper-step-textbox" style="padding-top: 4px;">
-                  <div class="stepper-step-header">{{ projectState.replaceAll('_', ' ') }}</div>
+                  <div class="stepper-step-header stepper-phase-name">{{ projectStateLabel(projectState) }}</div>
                 </div>
               </div>
             </div>
@@ -44,8 +44,8 @@
                  class="info-container">
               <!-- No panel title here: this whole area is the Status tab's content (already
                    labeled by the tab itself), now split into its own "At a Glance" and "Status"
-                   cards below, each with their own header. A third "Status" label here would
-                   just repeat the tab name. -->
+                   cards below, each with their own header (renamable per deployment: uiTexts.ts).
+                   A third "Status" label here would just repeat the tab name. -->
               <div v-if="visibleBridgeheads && visibleBridgeheads.length === 1"
                   style="display:flex; flex-flow:row; justify-content: center; margin-bottom: var(--space-4);">
                 <div class="card"
@@ -70,10 +70,10 @@
                     <button type="button" class="btn btn-primary" @click="scrollToResults">Go to results</button>
                   </div>
                   <div v-if="sitesWaitingForLocalApproval.length > 0" class="next-step-item">
-                    <div class="next-step-title">Wait for the local approval</div>
+                    <div class="next-step-title">Wait for the {{ projectStateInSentence(ProjectState.LOCAL_APPROVAL) }}</div>
                     <p class="next-step-text">
-                      The query can be sent to <b>{{ sitesWaitingForLocalApproval.join(', ') }}</b> once the local
-                      approval of the site is uploaded.
+                      The query can be sent to <b>{{ sitesWaitingForLocalApproval.join(', ') }}</b> once the
+                      {{ projectStateInSentence(ProjectState.LOCAL_APPROVAL) }} of the site is uploaded.
                     </p>
                   </div>
                   <!-- Ordered by nextStepEntries: the actions, inviting users, the remaining instructions (the
@@ -101,7 +101,7 @@
                       </div>
                     </div>
                     <div v-else-if="entry.invite" class="next-step-item">
-                      <div class="next-step-title">Invite users to the {{ project?.state?.toLowerCase() }} phase</div>
+                      <div class="next-step-title">Invite users to the {{ project?.state ? projectStateInSentence(project.state) : '' }} phase</div>
                       <p class="next-step-text" v-html="entry.invite.message"></p>
                       <div class="next-step-buttons">
                         <button type="button" class="btn btn-primary" aria-haspopup="dialog" @click="openInviteDialog">
@@ -122,7 +122,7 @@
               </div>
               <div class="panel-card at-a-glance-card">
                   <div class="panel-header panel-header-with-actions">
-                    <span>At a Glance</span>
+                    <span>{{ glancePanelTitle() }}</span>
                     <!-- Same temporary creator restriction as the Actions card
                          (plans/2026-09-08-plan-restore-project-actions-for-creators.md). -->
                     <MoreActionsMenu v-if="showMoreActionsMenu">
@@ -165,14 +165,14 @@
                       <span class="glance-value muted nowrap">{{ project && project.createdAt ? convertDate(project.createdAt) : '' }}</span>
                     </div>
                     <div class="glance-cell">
-                      <span class="glance-label">Phase</span>
+                      <span class="glance-label">{{ phaseLabel() }}</span>
                       <PhasePill v-if="project" :state="project.state" />
                     </div>
                   </div>
                 </div>
 
                 <div class="panel-card status-pipeline-card" v-if="statusBridgehead">
-                  <div class="panel-header">Status</div>
+                  <div class="panel-header">{{ sitesPanelTitle() }}</div>
                   <div class="pipeline-row" :ref="setPipelineRowRef">
                     <button v-if="statusPipelineSteps.length > pipelineStepsShown" type="button"
                             class="pipeline-arrow" :disabled="effectivePipelineScrollIndex === 0"
@@ -222,7 +222,7 @@
                   </div>
                 </div>
                 <div class="panel-card" v-if="visibleBridgeheads.length > 1">
-                  <div class="panel-header">Status</div>
+                  <div class="panel-header">{{ sitesPanelTitle() }}</div>
                   <BridgeheadOverview :project-manager-backend-service="projectManagerBackendService"
                                       :context="context"
                                       :project="project"
@@ -648,14 +648,14 @@
         </div>
         <!-- One document per site, uploaded by the applicant, the site's bridgehead admin or the project manager -->
         <div class="documents data-container mt-12" v-if="showLocalApprovalCard && currentMenuStep === MenuStep.DOCUMENTS">
-          <div class="box-header"><span>Local approval</span></div>
+          <div class="box-header"><span>{{ projectStateLabel(ProjectState.LOCAL_APPROVAL) }}</span></div>
           <div class="panel-body panel-stack">
             <UploadButton :context="context"
                           :project-manager-backend-service="projectManagerBackendService"
                           :module="Module.PROJECT_DOCUMENTS_MODULE"
                           :upload-action="Action.UPLOAD_LOCAL_APPROVAL_ACTION"
                           :bridgehead-choices="localApprovalBridgeheadChoices"
-                          text="Upload local approval" :call-refresh-context="refreshContext"
+                          :text="`Upload ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)}`" :call-refresh-context="refreshContext"
                           :is-file="true"/>
           </div>
         </div>
@@ -808,6 +808,14 @@ import {
   PipelineClassification,
   PipelineStepVisual
 } from "@/services/pipelineStatus";
+import {
+  glancePanelTitle,
+  phaseLabel,
+  projectStateInSentence,
+  projectStateLabel,
+  sitesPanelTitle,
+  startLocalApprovalButtonText
+} from "@/services/uiTexts";
 
 // The actions of the "Next step" card (fetchButtons): their explanations are not repeated in the TODO panel.
 const NEXT_STEP_ACTIONS: Action[] = [
@@ -1094,7 +1102,7 @@ export default defineComponent({
         const existsLocalApproval = this.localApprovals[this.statusBridgehead.bridgehead] === true;
         classifiedSteps.push({
           key: 'local_approval',
-          label: BridgeheadOverviewHeader.LOCAL_APPROVAL,
+          label: projectStateLabel(ProjectState.LOCAL_APPROVAL),
           ...classifyLocalApproval(existsLocalApproval, this.project?.state, this.localApprovalRequired),
           downloadAction: existsLocalApproval ? Action.DOWNLOAD_LOCAL_APPROVAL_ACTION : undefined
         });
@@ -1447,6 +1455,12 @@ export default defineComponent({
   methods: {
     hasProjectType,
     getMergedQueryStates,
+    // Renamable texts of the deployment (uiTexts.ts)
+    projectStateLabel,
+    projectStateInSentence,
+    glancePanelTitle,
+    sitesPanelTitle,
+    phaseLabel,
 
     updatePipelineRowWidth() {
       this.pipelineRowWidth = this.observedPipelineRow ? this.observedPipelineRow.clientWidth : 0;
@@ -3502,7 +3516,8 @@ export default defineComponent({
           refreshContextCallFunction: this.refreshContext as () => void,
           text: "Start final phase",
           confirmation: true, confirmationText: this.skipsLocalApproval
-              ? "The request skips the local approval" + (this.canStartDevelopPhase ? ", the develop and pilot phases" : "")
+              ? `The request skips the ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)}`
+              + (this.canStartDevelopPhase ? ", the develop and pilot phases" : "")
               + " and moves to the final phase."
               : "The request skips the develop and pilot phases and moves to the final phase.",
           withMessage: false, cssClass: "menu-item",
@@ -3513,7 +3528,7 @@ export default defineComponent({
           module: Module.PROJECT_STATE_MODULE, action: Action.START_DEVELOP_STAGE_ACTION,
           refreshContextCallFunction: this.refreshContext as () => void,
           text: "Start develop phase",
-          confirmation: true, confirmationText: "The request skips the local approval and moves to the develop phase.",
+          confirmation: true, confirmationText: `The request skips the ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)} and moves to the develop phase.`,
           withMessage: false, cssClass: "menu-item",
           visibilityCondition: this.skipsLocalApproval && !this.localApprovalRequired
         },
@@ -3552,10 +3567,10 @@ export default defineComponent({
               module: Module.PROJECT_STATE_MODULE, action: Action.ACCEPT_PROJECT_ACTION,
               refreshContextCallFunction: this.refreshContext as () => void,
               text: "Accept request",
-              confirmation: true, confirmationText: "The request moves on to the central approval phase.", withMessage: false, cssClass: "btn btn-primary"
+              confirmation: true, confirmationText: `The request moves on to the ${projectStateInSentence(ProjectState.CENTRAL_APPROVAL)} phase.`, withMessage: false, cssClass: "btn btn-primary"
             },
             this.requestChangesInApprovalButton(ProjectState.REVIEW,
-                "The request stays in review: the applicant can change it and sees your message.")
+                `The request stays in the ${projectStateInSentence(ProjectState.REVIEW)}: the applicant can change it and sees your message.`)
           ] as ActionButton[]
         },
         {
@@ -3565,9 +3580,9 @@ export default defineComponent({
             {
               module: Module.PROJECT_STATE_MODULE, action: Action.START_LOCAL_APPROVAL_STAGE_ACTION,
               refreshContextCallFunction: this.refreshContext as () => void,
-              text: "Start local approval",
+              text: startLocalApprovalButtonText(),
               confirmation: true,
-              confirmationText: "The request moves to the local approval: the approval contacts of the sites and the applicant are informed.",
+              confirmationText: `The request moves to the ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)}: the approval contacts of the sites and the applicant are informed.`,
               withMessage: false, cssClass: "btn btn-primary"
             },
             {
@@ -3590,8 +3605,10 @@ export default defineComponent({
               confirmation: true, confirmationText: "The request moves to the final phase.", withMessage: false, cssClass: "btn btn-primary",
               visibilityCondition: !this.skipsDevelopAndPilot && !this.skipsLocalApproval
             },
+            // Requesting changes here sends the request back by one phase: it has to pass the first one again
             this.requestChangesInApprovalButton(ProjectState.CENTRAL_APPROVAL,
-                "The request goes back to review: the applicant can change it and sees your message.")
+                `The request goes back to the ${projectStateInSentence(ProjectState.REVIEW)}: the applicant can change it`
+                + ` and sees your message, and the request has to pass the ${projectStateInSentence(ProjectState.REVIEW)} again.`)
           ] as ActionButton[]
         },
         {
@@ -4536,6 +4553,11 @@ export default defineComponent({
   font-weight: 400;
   color: #64748b;
   line-height: 1.3;
+}
+
+/* The phases of the request in upper case, as before they had their (renamable) names */
+.stepper-phase-name {
+  text-transform: uppercase;
 }
 
 .stepper-step2.active .stepper-step-header {

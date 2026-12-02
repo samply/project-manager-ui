@@ -17,7 +17,7 @@
           <span>{{ site.bridgehead.humanReadable ?? site.bridgehead.bridgehead }}</span>
           <BridgeheadContacts :contacts="site.bridgehead.contacts ?? []" />
           <BridgeheadContacts v-if="localApprovals" :contacts="site.bridgehead.approvalContacts ?? []"
-                              title="Local approval contacts" icon-class="bi-patch-check" />
+                              :title="approvalContactsTitle" icon-class="bi-patch-check" />
         </div>
         <div class="steps-area" :style="stepsGridStyle">
           <div v-for="(step, index) in visibleSteps(site.steps)" :key="step.key" class="t-step">
@@ -80,6 +80,8 @@ import {
   Project,
   ProjectManagerBackendService,
   ProjectManagerContext,
+  ProjectState,
+  projectStateLabel,
   ProjectType,
   UserProjectState
 } from "@/services/projectManagerBackendService";
@@ -197,6 +199,11 @@ export default class BridgeheadOverview extends Vue {
   Module = Module;
   Action = Action;
 
+  // The contacts of a site's local approval, under the deployment's name of that phase
+  get approvalContactsTitle(): string {
+    return `${projectStateLabel(ProjectState.LOCAL_APPROVAL)} contacts`;
+  }
+
   DATASHIELD_STATUS_HEADER = 'DataSHIELD Status';
 
   // noinspection SpellCheckingInspection
@@ -250,7 +257,7 @@ export default class BridgeheadOverview extends Vue {
   get stepDefs(): TimelineStepDef[] {
     const defs: TimelineStepDef[] = [
       {key: 'votum', label: BridgeheadOverviewHeader.VOTUM},
-      ...(this.localApprovals ? [{key: 'local_approval', label: BridgeheadOverviewHeader.LOCAL_APPROVAL}] : []),
+      ...(this.localApprovals ? [{key: 'local_approval', label: projectStateLabel(ProjectState.LOCAL_APPROVAL)}] : []),
       {key: 'teiler', label: BridgeheadOverviewHeader.TEILER}
     ];
     if (hasProjectType(this.project, ProjectType.DATASHIELD)) {
@@ -294,7 +301,7 @@ export default class BridgeheadOverview extends Vue {
       const exists = this.localApprovals[bridgehead.bridgehead] === true;
       steps.push({
         key: 'local_approval',
-        label: BridgeheadOverviewHeader.LOCAL_APPROVAL,
+        label: projectStateLabel(ProjectState.LOCAL_APPROVAL),
         ...classifyLocalApproval(exists, this.project?.state, this.localApprovalRequired),
         downloadAction: exists ? Action.DOWNLOAD_LOCAL_APPROVAL_ACTION : undefined
       });

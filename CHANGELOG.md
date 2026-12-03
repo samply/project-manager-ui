@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-07
 Needs project-manager (backend) 1.1.0: release and deploy both together.
 ### Added
 - Renamable UI texts (frontend variables, ops plan P69; each defaults to today's text):

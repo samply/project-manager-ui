@@ -12,6 +12,24 @@ export enum SummarySpacing {
     AIRY = "airy"
 }
 
+/**
+ * Colour of the notice at the top of the draft's Summary step that lists the missing mandatory fields (frontend
+ * variable MISSING_FIELDS_NOTICE_COLOR). Presets, not free colours, so that the title stays readable on its background.
+ */
+export enum MissingFieldsNoticeColor {
+    /** Pale yellow, as the notice was first (default, also when absent or invalid) */
+    YELLOW = "yellow",
+    /** Tints of the Dresden blue of the DKTK colour codes (#009ee3) */
+    BLUE = "blue",
+    /** Tints of the München red of the DKTK colour codes (#f42a41) */
+    RED = "red"
+}
+
+export const resolveMissingFieldsNoticeColor = (value: unknown): MissingFieldsNoticeColor =>
+    (Object.values(MissingFieldsNoticeColor) as unknown[]).includes(value)
+        ? value as MissingFieldsNoticeColor
+        : MissingFieldsNoticeColor.YELLOW;
+
 /** Width of the feasibility table in the request view (frontend variable FEASIBILITY_TABLE_WIDTH). */
 export enum FeasibilityTableWidth {
     /** As wide as its columns need, at least 32rem (default, also when absent or invalid): for few value columns */
@@ -96,6 +114,8 @@ export interface FrontendConfig {
     FORM_FIELD_DESCRIPTION_COLLAPSED_LINES?: string;
     /** Spacing between the fields of the summary and the request view: "compact" or "airy" (default, also when absent or invalid). */
     SUMMARY_SPACING?: string;
+    /** Colour of the Summary step's missing-fields notice: "yellow" (default, also when absent or invalid), "blue" or "red", see MissingFieldsNoticeColor. */
+    MISSING_FIELDS_NOTICE_COLOR?: string;
     /** Fallback feedback for failed actions initiated directly by the user. */
     DEFAULT_ERROR_MESSAGE_FOR_USER_ACTIONS?: string;
     /** Display format key for the project dashboard's "created at" column. Falls back to DATE_TIME_FORMAT when absent/invalid. */
@@ -122,6 +142,26 @@ export interface FrontendConfig {
      * Any other value or absent: a missing local approval is shown as "not provided".
      */
     LOCAL_APPROVAL_REQUIRED?: string;
+    /** Name of the central approval committee shown to the users (CCE: "CCE Central Initial Review Committee"); default "Central Approval Committee". */
+    CENTRAL_APPROVAL_COMMITTEE_NAME?: string;
+    // Renamable UI texts (uiTexts.ts); each defaults to today's text when absent or blank.
+    /** Name of a phase, PROJECT_STATE_LABEL_<STATE> for any state (e.g. PROJECT_STATE_LABEL_LOCAL_APPROVAL="Site approval"). */
+    PROJECT_STATE_LABEL_REVIEW?: string;
+    PROJECT_STATE_LABEL_CENTRAL_APPROVAL?: string;
+    PROJECT_STATE_LABEL_LOCAL_APPROVAL?: string;
+    /** Title of the request's summary card in the Status tab; default "At a Glance". */
+    GLANCE_PANEL_TITLE?: string;
+    /** Title of the card with the progress of the sites in the Status tab; default "Status". */
+    SITES_PANEL_TITLE?: string;
+    /** Label of the request's phase in the summary card; default "Phase". */
+    PHASE_LABEL?: string;
+    /** Button that starts the local (site) approval; default "Start " + the phase name in a sentence ("Start local approval"). */
+    START_LOCAL_APPROVAL_BUTTON_TEXT?: string;
+    /**
+     * Comma-separated project roles (ProjectRole) that see the phase steps beside the Status tab, e.g.
+     * "PROJECT_MANAGER_ADMIN,CREATOR". Default (absent, blank or no valid role): PROJECT_MANAGER_ADMIN only.
+     */
+    PHASE_STEPPER_PROJECT_ROLES?: string;
     [key: string]: unknown;
 }
 
@@ -199,4 +239,15 @@ export const getDisplayFormatsConfig = async (): Promise<DisplayFormatsConfig> =
         throw new Error('Display-format configuration loading failed');
     }
     return displayFormatsConfig;
+};
+
+export const DEFAULT_CENTRAL_APPROVAL_COMMITTEE_NAME = 'Central Approval Committee';
+
+// The committee's name differs per deployment (frontend variable CENTRAL_APPROVAL_COMMITTEE_NAME)
+export const getCentralApprovalCommitteeName = async (): Promise<string> => {
+    try {
+        return (await getConfig()).CENTRAL_APPROVAL_COMMITTEE_NAME?.trim() || DEFAULT_CENTRAL_APPROVAL_COMMITTEE_NAME;
+    } catch {
+        return DEFAULT_CENTRAL_APPROVAL_COMMITTEE_NAME;
+    }
 };

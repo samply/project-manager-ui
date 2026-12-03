@@ -23,17 +23,17 @@
       </div>
       <div v-if="projectStates.length > 1 || applicants.length > 1 || bridgeheads.length > 1" class="filter-box">
         <select v-if="projectStates.length > 1" v-model="selectedState" class="form-select" @change="changeState()">
-          <option value="">All Phases</option>
+          <option value="">All phases</option>
           <option v-for="value in projectStates" :key="value" :value="value">{{ projectStateLabel(value) }}</option>
         </select>
         <select v-if="applicants.length > 1" v-model="selectedApplicant" class="form-select" @change="changeApplicant()">
-          <option value="">All Applicants</option>
+          <option value="">All applicants</option>
           <option v-for="applicant in applicants" :key="applicant.email" :value="applicant.email">
             {{ applicantLabel(applicant) }}
           </option>
         </select>
         <select v-if="bridgeheads.length > 1" v-model="selectedBridgehead" class="form-select" @change="changeBridgehead()">
-          <option value="">All Sites</option>
+          <option value="">All sites</option>
           <option v-for="bridgehead in bridgeheads" :key="bridgehead.bridgehead" :value="bridgehead.bridgehead">
             {{ bridgehead.humanReadable || bridgehead.bridgehead }}
           </option>
@@ -117,11 +117,11 @@ import {
   ProjectManagerContext,
   ProjectSortField,
   ProjectState,
-  projectStateLabel,
   Site,
   User
 } from "@/services/projectManagerBackendService";
 import {ProjectViewQueryParameter} from "@/services/frontendRoutes";
+import {projectStateLabel} from "@/services/uiTexts";
 import NotificationBox from "@/components/Notification.vue";
 import PhasePill from "@/components/PhasePill.vue";
 import {DisplayFormatKey, formatDisplayDate, resolveDisplayFormatKey} from "@/services/displayFormatService";

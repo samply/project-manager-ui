@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-07
+Needs project-manager (backend) 1.1.0: release and deploy both together.
+### Added
+- Renamable UI texts (frontend variables, ops plan P69; each defaults to today's text):
+  `PROJECT_STATE_LABEL_<STATE>` (the name of a phase everywhere: stepper, phase pill, dashboard, notifications,
+  status column, tooltips, buttons and confirmations, "An email is sent to ..."), `GLANCE_PANEL_TITLE` ("At a
+  Glance"), `SITES_PANEL_TITLE` (card "Status"), `PHASE_LABEL` ("Phase" in that card) and
+  `START_LOCAL_APPROVAL_BUTTON_TEXT` (default "Start " + the name of the local approval phase)
+- Frontend variable `PHASE_STEPPER_PROJECT_ROLES`: the project roles that see the phase steps beside the Status tab
+  (comma-separated, e.g. `PROJECT_MANAGER_ADMIN,CREATOR`); default the project manager admin only, as before (P69,
+  wiki 59)
+- Draft, Summary step: a notice at the top lists each step with its missing mandatory fields (links to the step),
+  and "Complete the fields listed at the top to submit" beside the grey Submit button (P69, wiki 61)
+- Role central approval committee (`CENTRAL_APPROVAL_COMMITTEE`): acts for the whole request (accept, request
+  changes, reads everything), never in the name of a site; its name comes from the frontend variable
+  `CENTRAL_APPROVAL_COMMITTEE_NAME` (default "Central Approval Committee"), also in "An email is sent to ..."
+- "Request changes" (project managers and committee, message required) in the "Next step" card: in review the request
+  stays there, in central approval it goes back to review
+- Configuration page: email lists of project managers, committee members and site admins (list, add, remove), with
+  the note that the lists give emails, not the role (that needs the group in the login); entries set in the
+  configuration are marked and cannot be removed here
+### Changed
+- Draft, Summary step: the missing-fields notice shows one chip per step (step name and its missing fields; a click
+  opens the step) instead of a list of underlined links. Its colour is the frontend variable
+  `MISSING_FIELDS_NOTICE_COLOR`: `yellow` (default, also when absent or invalid), `blue` (Dresden blue of the DKTK
+  colour codes) or `red` (München red); "Complete the fields listed at the top to submit" is grey
+- The stepper of the request takes the phase names from the same place as the rest of the UI (so they follow
+  `PROJECT_STATE_LABEL_<STATE>`); still shown in upper case
+- "Request changes" in the central approval: the confirmation says that the request has to pass the first phase
+  (review) again
+- Dashboard filters in sentence case, like the notification filters ("All phases", "All applicants", "All sites")
+- "Edit Fields" is shown only when at least one field can be saved (the backend decides by phase, role and site),
+  and in edit mode a field shows its inputs only when its own save action is allowed
+- Notifications: a message (reject, request changes, ...) keeps its line breaks
+- Mailing blacklist: same layout as the other lists of the configuration page (the x to remove, one "N/A" without a
+  name); an "Add" button for any address, with known users still suggested while typing; entries of the blacklist
+  file are marked "In the configuration" and cannot be removed here
+- Archive confirmation: "A project manager or the <committee> can accept it again later" when the deployment names
+  its committee (`CENTRAL_APPROVAL_COMMITTEE_NAME`); unchanged without a name
+- Configuration page: the role lists also show "N/A" for someone whose name is unknown (never logged in)
+- "An email is sent to the applicant" instead of "the requester"; default name in the navigation bar "Samply Data
+  Request" instead of the old "Samply.Requester"
+### Removed
+- "Back to review" (More actions): replaced by "Request changes", which needs a message
+### Configuration
+- Needs project-manager 1.1.0 (backend): the central approval committee, "Request changes" and the email lists of
+  the configuration page call its new endpoints, and "Back to review" is gone from both
+- No new `VUE_APP_*` variable. The new frontend variables are optional, each with today's text or behaviour as
+  default, and come from the backend configuration (`FRONTEND_VARIABLES_<NAME>` in the config repositories):
+  `PROJECT_STATE_LABEL_<STATE>`, `GLANCE_PANEL_TITLE`, `SITES_PANEL_TITLE`, `PHASE_LABEL`,
+  `START_LOCAL_APPROVAL_BUTTON_TEXT`, `PHASE_STEPPER_PROJECT_ROLES`, `CENTRAL_APPROVAL_COMMITTEE_NAME`,
+  `MISSING_FIELDS_NOTICE_COLOR`. Set where needed in dktk-project-manager and cce-project-manager (`develop`)
+
 ## [1.0.2] - 2026-10-16
 ### Added
 - Release workflow: when a new version section of `CHANGELOG.md` reaches `main`, the tag `vX.Y.Z`, the GitHub

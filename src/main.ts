@@ -6,6 +6,7 @@ import store from './services/store';
 import type {Router} from "vue-router";
 import {getConfig, getDisplayFormatsConfig} from "@/services/configLoader";
 import {configureDisplayFormats, getDisplayLocale} from "@/services/displayFormatService";
+import {configureUiTexts} from "@/services/uiTexts";
 
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
@@ -79,6 +80,7 @@ const vueLifecycles = singleSpaVue({
 export const bootstrap = [
     async () => {
         const config = await getConfig();
+        configureUiTexts(config);
         configureDisplayFormats(await getDisplayFormatsConfig());
         setDocumentLanguage(getDisplayLocale());
         setFavicon(config.FAVICON_URL);

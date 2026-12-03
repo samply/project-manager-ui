@@ -16,8 +16,7 @@
     <div class="right-container" :class="{ 'with-draft-stepper': showsDraftStepper }">
       <div class="main-content">
         <div class="admin-view">
-          <aside class="left-container"
-                 v-if="projectRoles && projectRoles.includes(ProjectRole.PROJECT_MANAGER_ADMIN) && currentMenuStep === MenuStep.STATUS">
+          <aside class="left-container" v-if="showsPhaseStepper">
             <div class="vertical-stepper2">
               <div v-for="(projectState, index) in getProjectStates()" :key="index"
                    class="stepper-step2"
@@ -34,7 +33,7 @@
                        :class="['stepper-line2', { 'stepper-line2--done': index < getProjectStates().indexOf(project?.state ?? projectState) }]"></div>
                 </div>
                 <div class="stepper-step-textbox" style="padding-top: 4px;">
-                  <div class="stepper-step-header">{{ projectState.replaceAll('_', ' ') }}</div>
+                  <div class="stepper-step-header stepper-phase-name">{{ projectStateLabel(projectState) }}</div>
                 </div>
               </div>
             </div>
@@ -44,8 +43,8 @@
                  class="info-container">
               <!-- No panel title here: this whole area is the Status tab's content (already
                    labeled by the tab itself), now split into its own "At a Glance" and "Status"
-                   cards below, each with their own header. A third "Status" label here would
-                   just repeat the tab name. -->
+                   cards below, each with their own header (renamable per deployment: uiTexts.ts).
+                   A third "Status" label here would just repeat the tab name. -->
               <div v-if="visibleBridgeheads && visibleBridgeheads.length === 1"
                   style="display:flex; flex-flow:row; justify-content: center; margin-bottom: var(--space-4);">
                 <div class="card"
@@ -70,10 +69,10 @@
                     <button type="button" class="btn btn-primary" @click="scrollToResults">Go to results</button>
                   </div>
                   <div v-if="sitesWaitingForLocalApproval.length > 0" class="next-step-item">
-                    <div class="next-step-title">Wait for the local approval</div>
+                    <div class="next-step-title">Wait for the {{ projectStateInSentence(ProjectState.LOCAL_APPROVAL) }}</div>
                     <p class="next-step-text">
-                      The query can be sent to <b>{{ sitesWaitingForLocalApproval.join(', ') }}</b> once the local
-                      approval of the site is uploaded.
+                      The query can be sent to <b>{{ sitesWaitingForLocalApproval.join(', ') }}</b> once the
+                      {{ projectStateInSentence(ProjectState.LOCAL_APPROVAL) }} of the site is uploaded.
                     </p>
                   </div>
                   <!-- Ordered by nextStepEntries: the actions, inviting users, the remaining instructions (the
@@ -101,7 +100,7 @@
                       </div>
                     </div>
                     <div v-else-if="entry.invite" class="next-step-item">
-                      <div class="next-step-title">Invite users to the {{ project?.state?.toLowerCase() }} phase</div>
+                      <div class="next-step-title">Invite users to the {{ project?.state ? projectStateInSentence(project.state) : '' }} phase</div>
                       <p class="next-step-text" v-html="entry.invite.message"></p>
                       <div class="next-step-buttons">
                         <button type="button" class="btn btn-primary" aria-haspopup="dialog" @click="openInviteDialog">
@@ -122,7 +121,7 @@
               </div>
               <div class="panel-card at-a-glance-card">
                   <div class="panel-header panel-header-with-actions">
-                    <span>At a Glance</span>
+                    <span>{{ glancePanelTitle() }}</span>
                     <!-- Same temporary creator restriction as the Actions card
                          (plans/2026-09-08-plan-restore-project-actions-for-creators.md). -->
                     <MoreActionsMenu v-if="showMoreActionsMenu">
@@ -165,14 +164,14 @@
                       <span class="glance-value muted nowrap">{{ project && project.createdAt ? convertDate(project.createdAt) : '' }}</span>
                     </div>
                     <div class="glance-cell">
-                      <span class="glance-label">Phase</span>
+                      <span class="glance-label">{{ phaseLabel() }}</span>
                       <PhasePill v-if="project" :state="project.state" />
                     </div>
                   </div>
                 </div>
 
                 <div class="panel-card status-pipeline-card" v-if="statusBridgehead">
-                  <div class="panel-header">Status</div>
+                  <div class="panel-header">{{ sitesPanelTitle() }}</div>
                   <div class="pipeline-row" :ref="setPipelineRowRef">
                     <button v-if="statusPipelineSteps.length > pipelineStepsShown" type="button"
                             class="pipeline-arrow" :disabled="effectivePipelineScrollIndex === 0"
@@ -222,7 +221,7 @@
                   </div>
                 </div>
                 <div class="panel-card" v-if="visibleBridgeheads.length > 1">
-                  <div class="panel-header">Status</div>
+                  <div class="panel-header">{{ sitesPanelTitle() }}</div>
                   <BridgeheadOverview :project-manager-backend-service="projectManagerBackendService"
                                       :context="context"
                                       :project="project"
@@ -312,7 +311,7 @@
                   </div>
                 <div id="draft-dialog-box" class="draft-dialog-content"
                      :class="{ 'summary-layout': (!existsDraftDialog || isCurrentStep(DialogStep.SUMMARY)) && !editMode, 'edit-layout': editMode }">
-                  <div v-if="!existsDraftDialog" class="form-switch-box">
+                  <div v-if="!existsDraftDialog && canEditAnyField" class="form-switch-box">
                     <div class="form-check form-switch">
                       <input class="form-check-input" type="checkbox" role="switch"
                              id="flexSwitchCheckDefault"
@@ -320,6 +319,25 @@
                       <label class="form-check-label" for="flexSwitchCheckDefault">Edit Fields</label>
                     </div>
                   </div>
+                  <!-- What still blocks Submit, at the top of the Summary step (CCE working group, wiki 61): the
+                       summary itself marks each missing field, but they can be far down. One chip per step, which
+                       opens the step. Its colour is the frontend variable MISSING_FIELDS_NOTICE_COLOR. -->
+                  <aside v-if="existsDraftDialog && isCurrentStep(DialogStep.SUMMARY) && summaryMissingFields().length > 0"
+                         class="summary-missing-notice" :class="`summary-missing-notice--${missingFieldsNoticeColor}`"
+                         role="status">
+                    <i class="bi bi-exclamation-circle summary-missing-notice-icon" aria-hidden="true"></i>
+                    <div>
+                      <div class="summary-missing-notice-title">Before you can submit, please complete:</div>
+                      <div class="summary-missing-notice-steps">
+                        <button v-for="entry in summaryMissingFields()" :key="entry.step.id" type="button"
+                                class="summary-missing-notice-step"
+                                @click="draftDialogStepper.setCurrentStep(entry.step.id)">
+                          {{ entry.step.displayName }}
+                          <span class="summary-missing-notice-fields">{{ entry.fields.join(', ') }}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </aside>
                   <!-- Mandatory fields carry a *; "optional" is written only where a whole step or block
                        is optional (docs/mandatory-fields.md). -->
                   <div v-if="existsDraftDialog && !isCurrentStep(DialogStep.SUMMARY)" class="mandatory-legend"
@@ -537,6 +555,8 @@
 
                   <!-- Right: step counter + navigation -->
                   <div class="button-nav-right">
+                    <span v-if="!draftDialogStepper.hasNextStep && !hasProjectAllMandatoryFields"
+                          class="submit-missing-hint">Complete the fields listed at the top to submit</span>
                     <span class="step-counter">
                       Step {{ draftDialogStepper.currentSteps.indexOf(draftDialogStepper.currentStep ?? draftDialogStepper.currentSteps[0]) + 1 }} of {{ draftDialogStepper.currentSteps.length }}
                     </span>
@@ -648,14 +668,14 @@
         </div>
         <!-- One document per site, uploaded by the applicant, the site's bridgehead admin or the project manager -->
         <div class="documents data-container mt-12" v-if="showLocalApprovalCard && currentMenuStep === MenuStep.DOCUMENTS">
-          <div class="box-header"><span>Local approval</span></div>
+          <div class="box-header"><span>{{ projectStateLabel(ProjectState.LOCAL_APPROVAL) }}</span></div>
           <div class="panel-body panel-stack">
             <UploadButton :context="context"
                           :project-manager-backend-service="projectManagerBackendService"
                           :module="Module.PROJECT_DOCUMENTS_MODULE"
                           :upload-action="Action.UPLOAD_LOCAL_APPROVAL_ACTION"
                           :bridgehead-choices="localApprovalBridgeheadChoices"
-                          text="Upload local approval" :call-refresh-context="refreshContext"
+                          :text="`Upload ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)}`" :call-refresh-context="refreshContext"
                           :is-file="true"/>
           </div>
         </div>
@@ -770,8 +790,10 @@ import {
   FeasibilityTableAlignment,
   FeasibilityTableWidth,
   getConfig,
+  MissingFieldsNoticeColor,
   resolveFeasibilityTableAlignment,
   resolveFeasibilityTableWidth,
+  resolveMissingFieldsNoticeColor,
   SummarySpacing
 } from "@/services/configLoader";
 import {DialogStep, DialogStepper, FixedDialogStep} from "@/services/fixedDialogStep";
@@ -780,7 +802,7 @@ import '@/assets/styles/state-circle.css'
 import UserAndEmail from "@/components/UserAndEmail.vue";
 import DownloadButton from "@/components/DownloadButton.vue";
 import {AuthService} from "@/services/auth";
-import {ActionFunction, Block, ProjectField, Section} from "@/services/utils";
+import {ActionFunction, Block, ProjectField, resolveFieldEditCall, Section} from "@/services/utils";
 import {
   buildFixedProjectFields,
   buildVotumProjectFields,
@@ -797,7 +819,7 @@ import {
   canActForWholeProject,
   toBridgeheadRoles
 } from "@/services/bridgeheadRoles";
-import {BridgeheadOverviewHeader} from "@/services/BridgeheadOverviewHeaders";
+import {BridgeheadOverviewHeader, StatusStepKey} from "@/services/BridgeheadOverviewHeaders";
 import {
   assignPipelineVisuals,
   classifyLocalApproval,
@@ -808,10 +830,18 @@ import {
   PipelineClassification,
   PipelineStepVisual
 } from "@/services/pipelineStatus";
+import {
+  glancePanelTitle,
+  phaseLabel,
+  projectStateInSentence,
+  projectStateLabel,
+  sitesPanelTitle,
+  startLocalApprovalButtonText
+} from "@/services/uiTexts";
 
 // The actions of the "Next step" card (fetchButtons): their explanations are not repeated in the TODO panel.
 const NEXT_STEP_ACTIONS: Action[] = [
-  Action.ACCEPT_PROJECT_ACTION, Action.START_LOCAL_APPROVAL_STAGE_ACTION, Action.START_DEVELOP_STAGE_ACTION, Action.START_PILOT_STAGE_ACTION,
+  Action.ACCEPT_PROJECT_ACTION, Action.REQUEST_CHANGES_IN_APPROVAL_ACTION, Action.START_LOCAL_APPROVAL_STAGE_ACTION, Action.START_DEVELOP_STAGE_ACTION, Action.START_PILOT_STAGE_ACTION,
   Action.START_FINAL_STAGE_ACTION, Action.FINISH_PROJECT_ACTION,
   Action.ACCEPT_SCRIPT_ACTION, Action.REQUEST_SCRIPT_CHANGES_ACTION, Action.REJECT_SCRIPT_ACTION,
   Action.ACCEPT_PROJECT_ANALYSIS_ACTION, Action.REQUEST_CHANGES_IN_PROJECT_ANALYSIS_ACTION,
@@ -852,7 +882,7 @@ interface PipelineSubStep {
 }
 
 interface PipelineStep {
-  key: string;
+  key: StatusStepKey;
   label: string;
   visual: PipelineStepVisual;
   tooltip?: string;
@@ -992,6 +1022,11 @@ export default defineComponent({
     showMoreActionsMenu(): boolean {
       return !this.isOnlyCreator && this.anyMoreActionVisible;
     },
+    // The phase steps beside the Status tab, for the roles of PHASE_STEPPER_PROJECT_ROLES
+    showsPhaseStepper(): boolean {
+      return this.currentMenuStep === ProjectViewMenuStep.STATUS
+          && this.projectRoles.some(role => this.phaseStepperProjectRoles.includes(role));
+    },
     // Red is for errors only: empty mandatory fields turn red once the user
     // has left the step and come back, never on the first visit.
     highlightMissingFields(): boolean {
@@ -1072,7 +1107,7 @@ export default defineComponent({
       // assignPipelineVisuals() then does the shared
       // done/failed/warning/not_required -> next/future pass (see
       // pipelineStatus.ts for both).
-      const classifiedSteps: { key: string; label: string; classification: PipelineClassification; tooltip?: string; downloadAction?: Action; subSteps?: PipelineSubStep[] }[] = [];
+      const classifiedSteps: { key: StatusStepKey; label: string; classification: PipelineClassification; tooltip?: string; downloadAction?: Action; subSteps?: PipelineSubStep[] }[] = [];
 
       // The ethics vote has no failure state, only "not required" vs.
       // "received" - classified separately from warning/amber (which is
@@ -1080,7 +1115,7 @@ export default defineComponent({
       // things: nothing to do here vs. something's happening, check on it.
       const votumDone = this.existsVotum || this.existsVotumForAllBridgeheads;
       classifiedSteps.push({
-        key: 'votum',
+        key: StatusStepKey.VOTUM,
         label: BridgeheadOverviewHeader.VOTUM,
         classification: votumDone ? 'done' : 'not_required',
         tooltip: votumDone ? undefined : 'No ethics vote required',
@@ -1093,8 +1128,8 @@ export default defineComponent({
       if (this.localApprovals) {
         const existsLocalApproval = this.localApprovals[this.statusBridgehead.bridgehead] === true;
         classifiedSteps.push({
-          key: 'local_approval',
-          label: BridgeheadOverviewHeader.LOCAL_APPROVAL,
+          key: StatusStepKey.LOCAL_APPROVAL,
+          label: projectStateLabel(ProjectState.LOCAL_APPROVAL),
           ...classifyLocalApproval(existsLocalApproval, this.project?.state, this.localApprovalRequired),
           downloadAction: existsLocalApproval ? Action.DOWNLOAD_LOCAL_APPROVAL_ACTION : undefined
         });
@@ -1110,7 +1145,7 @@ export default defineComponent({
       else if (teilerClassifications.length > 0 && teilerClassifications.every(c => c === 'done')) teilerClassification = 'done';
       else teilerClassification = 'grey';
       classifiedSteps.push({
-        key: 'teiler',
+        key: StatusStepKey.TEILER,
         label: BridgeheadOverviewHeader.TEILER,
         classification: teilerClassification,
         tooltip: this.mergedQueryStates.map(group => `${group.types.join(', ')}: ${describeQueryState(group.state)}`).join(' | ') || undefined,
@@ -1127,7 +1162,7 @@ export default defineComponent({
       });
 
       classifiedSteps.push({
-        key: 'user_access',
+        key: StatusStepKey.USER_ACCESS,
         label: BridgeheadOverviewHeader.USER_ACCESS,
         classification: classifyStateCircle(this.statusBridgehead?.state),
         tooltip: this.statusBridgehead?.state ?? undefined
@@ -1135,8 +1170,8 @@ export default defineComponent({
 
       if (this.dataShieldStatus) {
         classifiedSteps.push({
-          key: 'datashield',
-          label: 'DataSHIELD Status',
+          key: StatusStepKey.DATASHIELD,
+          label: BridgeheadOverviewHeader.DATASHIELD_STATUS,
           classification: classifyStateCircle(this.dataShieldStatus.project_status),
           tooltip: this.dataShieldStatus.project_status
         });
@@ -1144,24 +1179,24 @@ export default defineComponent({
 
       if (hasProjectType(this.project, ProjectType.RESEARCH_ENVIRONMENT)) {
         classifiedSteps.push({
-          key: 'research_environment_files',
-          label: 'Files in Research Environment',
+          key: StatusStepKey.RESEARCH_ENVIRONMENT_FILES,
+          label: BridgeheadOverviewHeader.RESEARCH_ENVIRONMENT_FILES,
           classification: this.areExportFilesTransferredToResearchEnvironment ? 'done' : 'grey'
         });
       }
 
       if (this.statusBridgeheadUser) {
         classifiedSteps.push({
-          key: 'user_acceptance',
+          key: StatusStepKey.USER_ACCEPTANCE,
           label: (hasProjectType(this.project, ProjectType.DATASHIELD) && this.project?.state !== ProjectState.FINAL)
-              ? 'Script Acceptance' : 'Results Acceptance',
+              ? BridgeheadOverviewHeader.SCRIPT_ACCEPTANCE : BridgeheadOverviewHeader.RESULTS_ACCEPTANCE,
           classification: classifyStateCircle(this.statusBridgeheadUser.projectState),
           tooltip: this.statusBridgeheadUser.projectState
         });
       }
 
       classifiedSteps.push({
-        key: 'creator_acceptance',
+        key: StatusStepKey.CREATOR_ACCEPTANCE,
         label: BridgeheadOverviewHeader.APPLICANT_RESULTS_ACCEPTANCE,
         classification: classifyStateCircle(creatorAcceptance),
         tooltip: creatorAcceptance ? describeCreatorStatus(creatorAcceptance) : undefined
@@ -1169,7 +1204,7 @@ export default defineComponent({
 
       const reportDone = this.existsFinalReport || this.existsPublication;
       classifiedSteps.push({
-        key: 'report',
+        key: StatusStepKey.REPORT,
         label: BridgeheadOverviewHeader.REPORT_OR_PUBLICATION,
         classification: reportDone ? 'done' : 'grey',
         downloadAction: reportDone
@@ -1267,6 +1302,8 @@ export default defineComponent({
       formFieldDescriptionCollapsedLines: DEFAULT_FORM_FIELD_DESCRIPTION_COLLAPSED_LINES,
       // Frontend variable SUMMARY_SPACING: the summary and the request view with half the gap of the draft
       summaryCompact: false,
+      // Frontend variable MISSING_FIELDS_NOTICE_COLOR: the colour of the Summary step's missing-fields notice
+      missingFieldsNoticeColor: MissingFieldsNoticeColor.YELLOW as MissingFieldsNoticeColor,
       createdAtDisplayFormat: DisplayFormatKey.DATE_TIME_FORMAT as DisplayFormatKey,
       pollingService: null as PollingService | null,
       // The project as a whole: the page has no bridgehead (docs/bridgehead-context.md). Calls with a bridgehead get
@@ -1326,6 +1363,7 @@ export default defineComponent({
       // Whether each site (bridgehead id) has its local approval; null without the local approval step
       localApprovals: null as Record<string, boolean> | null,
       localApprovalRequired: false,
+      phaseStepperProjectRoles: [ProjectRole.PROJECT_MANAGER_ADMIN] as ProjectRole[],
       hasProjectAllMandatoryFields: false,
       tooltipTextForCreateButton: '',
       canShowBridgeheadAdminButtons: false,
@@ -1339,9 +1377,15 @@ export default defineComponent({
       projectFields: [] as ProjectField[],
       isScriptTabAvailable: false,
       isDocumentsTabAvailable: false,
+      isNotificationsTabAvailable: false,
+      // Only the name the deployment configures (CENTRAL_APPROVAL_COMMITTEE_NAME): without one, the committee is not
+      // mentioned in the texts (e.g. DKTK, which has none)
+      configuredCommitteeName: '',
       groupedMissingFields: {} as Record<string, string[]>,
       currentMenuStep: ProjectViewMenuStep.STATUS,
       editMode: false,
+      // "Edit Fields" is offered only when at least one visible field can be saved (updateCanEditAnyField)
+      canEditAnyField: false,
       blockCollapse: new Map<string, boolean>()
     };
   },
@@ -1423,6 +1467,9 @@ export default defineComponent({
     this.fetchFeasibilityConfig();
     this.fetchFormFieldDescriptionCollapsedLines();
     this.fetchSummarySpacing();
+    this.fetchMissingFieldsNoticeColor();
+    this.fetchPhaseStepperProjectRoles();
+    this.fetchConfiguredCommitteeName();
     this.fetchCreatedAtDisplayFormat();
     // Backstop alongside the ResizeObserver above: a plain window resize
     // (dragging the browser narrower/wider) always changes the row's width
@@ -1440,6 +1487,12 @@ export default defineComponent({
   methods: {
     hasProjectType,
     getMergedQueryStates,
+    // Renamable texts of the deployment (uiTexts.ts)
+    projectStateLabel,
+    projectStateInSentence,
+    glancePanelTitle,
+    sitesPanelTitle,
+    phaseLabel,
 
     updatePipelineRowWidth() {
       this.pipelineRowWidth = this.observedPipelineRow ? this.observedPipelineRow.clientWidth : 0;
@@ -2047,8 +2100,26 @@ export default defineComponent({
           : DEFAULT_FORM_FIELD_DESCRIPTION_COLLAPSED_LINES;
     },
 
+    async fetchConfiguredCommitteeName() {
+      this.configuredCommitteeName = (await getConfig()).CENTRAL_APPROVAL_COMMITTEE_NAME?.trim() ?? '';
+    },
+
+    // The project roles that see the phase steps (frontend variable PHASE_STEPPER_PROJECT_ROLES); unknown names are
+    // ignored, and without any valid role only the project manager admin sees them, as before.
+    async fetchPhaseStepperProjectRoles() {
+      const configuredRoles = ((await getConfig()).PHASE_STEPPER_PROJECT_ROLES ?? '')
+          .split(',')
+          .map(role => role.trim())
+          .filter((role): role is ProjectRole => Object.values(ProjectRole).includes(role as ProjectRole));
+      this.phaseStepperProjectRoles = configuredRoles.length > 0 ? configuredRoles : [ProjectRole.PROJECT_MANAGER_ADMIN];
+    },
+
     async fetchSummarySpacing() {
       this.summaryCompact = (await getConfig()).SUMMARY_SPACING === SummarySpacing.COMPACT;
+    },
+
+    async fetchMissingFieldsNoticeColor() {
+      this.missingFieldsNoticeColor = resolveMissingFieldsNoticeColor((await getConfig()).MISSING_FIELDS_NOTICE_COLOR);
     },
 
     async fetchProject() {
@@ -2147,7 +2218,7 @@ export default defineComponent({
                 this.hasNotAllowedValue(field))
             .reduce((acc, field) => {
               const title = field.titleDisplayName ?? field.title;
-              const label = (field.labelDisplayName ?? field.label) +
+              const label = this.formFieldDisplayName(field) +
                   (this.hasNotAllowedValue(field) ? ' (value not allowed)' : '');
 
               if (!acc[title]) acc[title] = [];
@@ -2236,11 +2307,18 @@ export default defineComponent({
     // shown (it can be configured onto another step). Kept apart from
     // groupedMissingFields, which also feeds the Create button's tooltip.
     fetchMissingFixedFieldSteps(): Set<string> {
-      const steps = new Set<string>();
+      return new Set(this.fetchMissingFixedFields().keys());
+    },
+
+    // The missing mandatory fixed fields by the step that shows them: step id -> the fields' names as shown
+    fetchMissingFixedFields(): Map<string, string[]> {
+      const steps = new Map<string, string[]>();
       const project = this.project;
       if (!project) return steps;
+      const add = (stepId: string, key: FixedFormFieldKey) =>
+          steps.set(stepId, [...(steps.get(stepId) ?? []), this.fixedFieldDisplayName(key)]);
       const addIfMissing = (missing: boolean, key: FixedFormFieldKey, defaultStep: string) => {
-        if (missing) steps.add(this.getFixedFieldDialogStep(key, defaultStep));
+        if (missing) add(this.getFixedFieldDialogStep(key, defaultStep), key);
       };
 
       addIfMissing(!this.hasConfiguredInactiveFixedField(FixedFormFieldKey.PROJECT_TITLE) &&
@@ -2251,8 +2329,39 @@ export default defineComponent({
           FixedFormFieldKey.QUERIED_SITES, FixedDialogStep.QUERY);
       addIfMissing(!this.hasMeaningfulValue(project.queryFormat), FixedFormFieldKey.QUERY_FORMAT, FixedDialogStep.QUERY);
 
-      if (!hasValidOutputs(project)) steps.add(this.fetchOutputsStepId());
+      if (!hasValidOutputs(project)) {
+        const outputsStep = this.fetchOutputsStepId();
+        add(outputsStep, outputsStep === this.getFixedFieldDialogStep(FixedFormFieldKey.OUTPUT_FORMAT, FixedDialogStep.CUSTOM)
+            ? FixedFormFieldKey.OUTPUT_FORMAT : FixedFormFieldKey.PROJECT_CONFIGURATION);
+      }
       return steps;
+    },
+
+    // A form field's name in the lists of missing fields. A checkbox without a name of its own (e.g. a declaration)
+    // is named by its text, shortened.
+    formFieldDisplayName(field: FormField): string {
+      const name = (field.labelDisplayName ?? field.label ?? '').trim();
+      if (name) return name;
+      const text = (field.allowedValues?.[0]?.displayName ?? '').trim();
+      return text.length > 60 ? `${text.slice(0, 60).trimEnd()}…` : text || field.label;
+    },
+
+    // A fixed field's name as the form shows it (a configuration can rename it), else its key in words
+    fixedFieldDisplayName(key: FixedFormFieldKey): string {
+      return this.projectFields.find(field => field.fixedFieldKey === key)?.fieldKey
+          ?? key.charAt(0) + key.slice(1).toLowerCase().replaceAll('_', ' ');
+    },
+
+    // The Summary's list of what blocks Submit: each step with its missing mandatory fields, in the steps' order
+    summaryMissingFields(): { step: DialogStep, fields: string[] }[] {
+      const fixedFields = this.fetchMissingFixedFields();
+      return this.draftDialogStepper.currentSteps
+          .filter(step => step.id !== FixedDialogStep.SUMMARY)
+          .map(step => ({
+            step,
+            fields: [...(fixedFields.get(step.id) ?? []), ...(this.groupedMissingFields[step.displayName] ?? [])]
+          }))
+          .filter(entry => entry.fields.length > 0);
     },
 
     // The outputs are edited in the Custom step, which only a PM admin with a
@@ -2323,6 +2432,7 @@ export default defineComponent({
         await Promise.all([
           this.initializeScriptTabAvailability(),
           this.initializeDocumentsTabAvailability(),
+          this.initializeNotificationsTabAvailability(),
           runBatchLoads(this.projectRelatedLoads(),
               entries => this.projectManagerBackendService.fetchBatch(entries, this.context))
         ]);
@@ -2554,6 +2664,16 @@ export default defineComponent({
       }
     },
 
+    // The backend decides who reads a request's notifications (project manager admins and the central approval
+    // committee); the tab follows that instead of naming the roles here.
+    async initializeNotificationsTabAvailability(): Promise<void> {
+      this.isNotificationsTabAvailable = await this.projectManagerBackendService.isModuleActionActive(
+          Module.NOTIFICATIONS_MODULE, Action.FETCH_NOTIFICATIONS_ACTION, this.context);
+      if (!this.isNotificationsTabAvailable && this.currentMenuStep === ProjectViewMenuStep.NOTIFICATIONS) {
+        this.currentMenuStep = ProjectViewMenuStep.STATUS;
+      }
+    },
+
     getFormFieldLayout(formTitle: string, formFieldLabel: string): FormFieldLayout | undefined {
       return this.layouts[formTitle]?.find(layout =>
           layout.rows.some(row => row.fields.includes(formFieldLabel))
@@ -2628,9 +2748,24 @@ export default defineComponent({
       return true;
     },
 
+    // Not tied to a phase: the backend decides per action (phase, role, site) whether a field can be saved
+    async updateCanEditAnyField(): Promise<void> {
+      const fields = (this.projectFields as ProjectField[])
+          .filter(field => field.visibilityCondition && field.isEditable);
+      const active = await Promise.all(fields.map(field => {
+        const {module, action} = resolveFieldEditCall(field, field.fieldValue);
+        return this.projectManagerBackendService.isModuleActionActive(module, action, this.context);
+      }));
+      this.canEditAnyField = active.some(Boolean);
+      if (!this.canEditAnyField) {
+        this.editMode = false;
+      }
+    },
+
     updateProjectFields() {
       if (this.project) {
         this.projectFields = this.fetchProjectFields();
+        void this.updateCanEditAnyField();
         this.hasProjectAllMandatoryFields = this.fetchIfProjectHasAllMandatoryFields();
         this.tooltipTextForCreateButton = this.fetchTooltipTextForCreateButton();
       }
@@ -3428,6 +3563,18 @@ export default defineComponent({
       };
     },
 
+    // Request changes (project manager admin, committee): in REVIEW and CENTRAL_APPROVAL, each in the "Next step" group
+    // of that state. The message is required: it goes into the email and is kept in the notifications.
+    requestChangesInApprovalButton(state: ProjectState, confirmationText: string): ActionButton {
+      return {
+        module: Module.PROJECT_STATE_MODULE, action: Action.REQUEST_CHANGES_IN_APPROVAL_ACTION,
+        refreshContextCallFunction: this.refreshContext as () => void,
+        text: "Request changes",
+        confirmationText, messageRequired: true, withMessage: true, cssClass: "btn btn-outline-primary",
+        visibilityCondition: this.project?.state === state
+      };
+    },
+
     fetchButtons(): void {
       // Bridgehead operations: once per bridgehead where the user has a bridgehead role, each with that bridgehead and
       // its permissions (docs/bridgehead-context.md). The first send of the query and authorizing access are the
@@ -3453,7 +3600,8 @@ export default defineComponent({
           refreshContextCallFunction: this.refreshContext as () => void,
           text: "Start final phase",
           confirmation: true, confirmationText: this.skipsLocalApproval
-              ? "The request skips the local approval" + (this.canStartDevelopPhase ? ", the develop and pilot phases" : "")
+              ? `The request skips the ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)}`
+              + (this.canStartDevelopPhase ? ", the develop and pilot phases" : "")
               + " and moves to the final phase."
               : "The request skips the develop and pilot phases and moves to the final phase.",
           withMessage: false, cssClass: "menu-item",
@@ -3464,22 +3612,18 @@ export default defineComponent({
           module: Module.PROJECT_STATE_MODULE, action: Action.START_DEVELOP_STAGE_ACTION,
           refreshContextCallFunction: this.refreshContext as () => void,
           text: "Start develop phase",
-          confirmation: true, confirmationText: "The request skips the local approval and moves to the develop phase.",
+          confirmation: true, confirmationText: `The request skips the ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)} and moves to the develop phase.`,
           withMessage: false, cssClass: "menu-item",
           visibilityCondition: this.skipsLocalApproval && !this.localApprovalRequired
-        },
-        {
-          module: Module.PROJECT_STATE_MODULE, action: Action.BACK_TO_REVIEW_ACTION,
-          refreshContextCallFunction: this.refreshContext as () => void,
-          text: "Back to review",
-          confirmation: true, confirmationText: "The request goes back to review, e.g. for a change before its approval.",
-          withMessage: false, cssClass: "menu-item"
         },
         {
           module: Module.PROJECT_STATE_MODULE, action: Action.ARCHIVE_PROJECT_ACTION,
           refreshContextCallFunction: this.refreshContext as () => void,
           text: "Archive request",
-          confirmationText: "The request is archived. A project manager can accept it again later.",
+          // The committee can reactivate an archived request too
+          confirmationText: this.configuredCommitteeName
+              ? `The request is archived. A project manager or the ${this.configuredCommitteeName} can accept it again later.`
+              : "The request is archived. A project manager can accept it again later.",
           withMessage: true, cssClass: "menu-item"
         },
         {
@@ -3501,26 +3645,28 @@ export default defineComponent({
       this.nextStepGroups = [
         {
           label: "Review the request",
-          description: "Check the application form. If everything is in order, accept the request; to reject or archive it, use More actions.",
+          description: "Check the application form. If everything is in order, accept the request; if the applicant has to change something, request changes; to reject or archive it, use More actions.",
           button: [
             {
               module: Module.PROJECT_STATE_MODULE, action: Action.ACCEPT_PROJECT_ACTION,
               refreshContextCallFunction: this.refreshContext as () => void,
               text: "Accept request",
-              confirmation: true, confirmationText: "The request moves on to the central approval phase.", withMessage: false, cssClass: "btn btn-primary"
-            }
+              confirmation: true, confirmationText: `The request moves on to the ${projectStateInSentence(ProjectState.CENTRAL_APPROVAL)} phase.`, withMessage: false, cssClass: "btn btn-primary"
+            },
+            this.requestChangesInApprovalButton(ProjectState.REVIEW,
+                `The request stays in the ${projectStateInSentence(ProjectState.REVIEW)}: the applicant can change it and sees your message.`)
           ] as ActionButton[]
         },
         {
           label: "Start the next phase",
-          description: "Move the request on to its next phase.",
+          description: "Move the request on to its next phase. If the applicant has to change something first, request changes.",
           button: [
             {
               module: Module.PROJECT_STATE_MODULE, action: Action.START_LOCAL_APPROVAL_STAGE_ACTION,
               refreshContextCallFunction: this.refreshContext as () => void,
-              text: "Start local approval",
+              text: startLocalApprovalButtonText(),
               confirmation: true,
-              confirmationText: "The request moves to the local approval: the approval contacts of the sites and the applicant are informed.",
+              confirmationText: `The request moves to the ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)}: the approval contacts of the sites and the applicant are informed.`,
               withMessage: false, cssClass: "btn btn-primary"
             },
             {
@@ -3542,7 +3688,11 @@ export default defineComponent({
               text: "Start final phase",
               confirmation: true, confirmationText: "The request moves to the final phase.", withMessage: false, cssClass: "btn btn-primary",
               visibilityCondition: !this.skipsDevelopAndPilot && !this.skipsLocalApproval
-            }
+            },
+            // Requesting changes here sends the request back by one phase: it has to pass the first one again
+            this.requestChangesInApprovalButton(ProjectState.CENTRAL_APPROVAL,
+                `The request goes back to the ${projectStateInSentence(ProjectState.REVIEW)}: the applicant can change it`
+                + ` and sees your message, and the request has to pass the ${projectStateInSentence(ProjectState.REVIEW)} again.`)
           ] as ActionButton[]
         },
         {
@@ -3754,7 +3904,7 @@ export default defineComponent({
       if (isNonDraft && this.isDocumentsTabAvailable) {
         steps.push(ProjectViewMenuStep.DOCUMENTS);
       }
-      if (isNonDraft && this.isProjectManagerAdmin()) {
+      if (isNonDraft && this.isNotificationsTabAvailable) {
         steps.push(ProjectViewMenuStep.NOTIFICATIONS);
       }
       return steps;
@@ -4266,7 +4416,7 @@ export default defineComponent({
   }
 }
 
-/* PM-Admin phase stepper: beside the content column, as wide as its labels
+/* Phase stepper (roles of PHASE_STEPPER_PROJECT_ROLES): beside the content column, as wide as its labels
  * ("CENTRAL_APPROVAL", "FINISHED"), so it sits a fixed gap from the cards instead of
  * drifting off into the margin. */
 .left-container {
@@ -4487,6 +4637,11 @@ export default defineComponent({
   font-weight: 400;
   color: #64748b;
   line-height: 1.3;
+}
+
+/* The phases of the request in upper case, as before they had their (renamable) names */
+.stepper-phase-name {
+  text-transform: uppercase;
 }
 
 .stepper-step2.active .stepper-step-header {
@@ -4802,6 +4957,87 @@ export default defineComponent({
   color: var(--status-danger-color);
 }
 
+/* What blocks Submit, at the top of the Summary step. One chip per step, which opens the step; on hover the DKTK
+ * lettering blue (#0047b9). No underlined links. The colours come in presets (frontend variable
+ * MISSING_FIELDS_NOTICE_COLOR), each with a title darkened until it is readable on its background (at least 5:1). */
+.summary-missing-notice {
+  margin: 0 var(--form-inset) var(--space-4);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--notice-border);
+  border-radius: 6px;
+  background: var(--notice-background);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+/* yellow (default): the notice's first colours */
+.summary-missing-notice--yellow {
+  --notice-background: #fff8e1;
+  --notice-border: #f0d48a;
+  --notice-title: #5c4400;
+  --notice-chip-background: #fffcf0;
+  --notice-chip-border: #f5e2ad;
+}
+/* blue: tints of the Dresden blue of the DKTK colour codes (#009ee3, DKTK-Farbcode 2022) */
+.summary-missing-notice--blue {
+  --notice-background: #e0f3fc;
+  --notice-border: #009ee3;
+  --notice-title: #006c9c;
+  --notice-chip-background: #f0f9fe;
+  --notice-chip-border: #a6ddf5;
+}
+/* red: tints of the München red of the DKTK colour codes (#f42a41) */
+.summary-missing-notice--red {
+  --notice-background: #fee5e8;
+  --notice-border: #f42a41;
+  --notice-title: #921927;
+  --notice-chip-background: #fff4f5;
+  --notice-chip-border: #ffb4bc;
+}
+.summary-missing-notice-icon {
+  flex: 0 0 auto;
+  color: var(--notice-title);
+  font-size: 1rem;
+}
+.summary-missing-notice-title {
+  margin-bottom: var(--space-2);
+  color: var(--notice-title);
+  font-weight: 600;
+}
+.summary-missing-notice-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.summary-missing-notice-step {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--notice-chip-border);
+  border-radius: 16px;
+  background: var(--notice-chip-background);
+  color: #1f2933;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.summary-missing-notice-step:hover,
+.summary-missing-notice-step:focus-visible {
+  border-color: #0047b9;
+  color: #0047b9;
+  outline: none;
+}
+.summary-missing-notice-fields {
+  color: #5b6b7c;
+  font-weight: 400;
+}
+.submit-missing-hint {
+  margin-right: var(--space-3);
+  color: #5b6b7c;
+  font-size: 0.85rem;
+}
 .missing-fields, .missing-fields .stepper-step-header {
   color: var(--status-danger-color);
 }

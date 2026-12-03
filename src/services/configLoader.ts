@@ -12,6 +12,24 @@ export enum SummarySpacing {
     AIRY = "airy"
 }
 
+/**
+ * Colour of the notice at the top of the draft's Summary step that lists the missing mandatory fields (frontend
+ * variable MISSING_FIELDS_NOTICE_COLOR). Presets, not free colours, so that the title stays readable on its background.
+ */
+export enum MissingFieldsNoticeColor {
+    /** Pale yellow, as the notice was first (default, also when absent or invalid) */
+    YELLOW = "yellow",
+    /** Tints of the Dresden blue of the DKTK colour codes (#009ee3) */
+    BLUE = "blue",
+    /** Tints of the München red of the DKTK colour codes (#f42a41) */
+    RED = "red"
+}
+
+export const resolveMissingFieldsNoticeColor = (value: unknown): MissingFieldsNoticeColor =>
+    (Object.values(MissingFieldsNoticeColor) as unknown[]).includes(value)
+        ? value as MissingFieldsNoticeColor
+        : MissingFieldsNoticeColor.YELLOW;
+
 /** Width of the feasibility table in the request view (frontend variable FEASIBILITY_TABLE_WIDTH). */
 export enum FeasibilityTableWidth {
     /** As wide as its columns need, at least 32rem (default, also when absent or invalid): for few value columns */
@@ -96,6 +114,8 @@ export interface FrontendConfig {
     FORM_FIELD_DESCRIPTION_COLLAPSED_LINES?: string;
     /** Spacing between the fields of the summary and the request view: "compact" or "airy" (default, also when absent or invalid). */
     SUMMARY_SPACING?: string;
+    /** Colour of the Summary step's missing-fields notice: "yellow" (default, also when absent or invalid), "blue" or "red", see MissingFieldsNoticeColor. */
+    MISSING_FIELDS_NOTICE_COLOR?: string;
     /** Fallback feedback for failed actions initiated directly by the user. */
     DEFAULT_ERROR_MESSAGE_FOR_USER_ACTIONS?: string;
     /** Display format key for the project dashboard's "created at" column. Falls back to DATE_TIME_FORMAT when absent/invalid. */

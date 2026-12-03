@@ -320,19 +320,22 @@
                     </div>
                   </div>
                   <!-- What still blocks Submit, at the top of the Summary step (CCE working group, wiki 61): the
-                       summary itself marks each missing field, but they can be far down. Amber, not red: the
-                       fields below already are red. -->
+                       summary itself marks each missing field, but they can be far down. One chip per step, which
+                       opens the step. Its colour is the frontend variable MISSING_FIELDS_NOTICE_COLOR. -->
                   <aside v-if="existsDraftDialog && isCurrentStep(DialogStep.SUMMARY) && summaryMissingFields().length > 0"
-                         class="summary-missing-notice" role="status">
+                         class="summary-missing-notice" :class="`summary-missing-notice--${missingFieldsNoticeColor}`"
+                         role="status">
                     <i class="bi bi-exclamation-circle summary-missing-notice-icon" aria-hidden="true"></i>
                     <div>
                       <div class="summary-missing-notice-title">Before you can submit, please complete:</div>
-                      <ul class="summary-missing-notice-list">
-                        <li v-for="entry in summaryMissingFields()" :key="entry.step.id">
-                          <a href="#" @click.prevent="draftDialogStepper.setCurrentStep(entry.step.id)">{{ entry.step.displayName }}</a>:
-                          {{ entry.fields.join(', ') }}
-                        </li>
-                      </ul>
+                      <div class="summary-missing-notice-steps">
+                        <button v-for="entry in summaryMissingFields()" :key="entry.step.id" type="button"
+                                class="summary-missing-notice-step"
+                                @click="draftDialogStepper.setCurrentStep(entry.step.id)">
+                          {{ entry.step.displayName }}
+                          <span class="summary-missing-notice-fields">{{ entry.fields.join(', ') }}</span>
+                        </button>
+                      </div>
                     </div>
                   </aside>
                   <!-- Mandatory fields carry a *; "optional" is written only where a whole step or block
@@ -787,8 +790,10 @@ import {
   FeasibilityTableAlignment,
   FeasibilityTableWidth,
   getConfig,
+  MissingFieldsNoticeColor,
   resolveFeasibilityTableAlignment,
   resolveFeasibilityTableWidth,
+  resolveMissingFieldsNoticeColor,
   SummarySpacing
 } from "@/services/configLoader";
 import {DialogStep, DialogStepper, FixedDialogStep} from "@/services/fixedDialogStep";
@@ -1297,6 +1302,8 @@ export default defineComponent({
       formFieldDescriptionCollapsedLines: DEFAULT_FORM_FIELD_DESCRIPTION_COLLAPSED_LINES,
       // Frontend variable SUMMARY_SPACING: the summary and the request view with half the gap of the draft
       summaryCompact: false,
+      // Frontend variable MISSING_FIELDS_NOTICE_COLOR: the colour of the Summary step's missing-fields notice
+      missingFieldsNoticeColor: MissingFieldsNoticeColor.YELLOW as MissingFieldsNoticeColor,
       createdAtDisplayFormat: DisplayFormatKey.DATE_TIME_FORMAT as DisplayFormatKey,
       pollingService: null as PollingService | null,
       // The project as a whole: the page has no bridgehead (docs/bridgehead-context.md). Calls with a bridgehead get
@@ -1460,6 +1467,7 @@ export default defineComponent({
     this.fetchFeasibilityConfig();
     this.fetchFormFieldDescriptionCollapsedLines();
     this.fetchSummarySpacing();
+    this.fetchMissingFieldsNoticeColor();
     this.fetchPhaseStepperProjectRoles();
     this.fetchConfiguredCommitteeName();
     this.fetchCreatedAtDisplayFormat();
@@ -2108,6 +2116,10 @@ export default defineComponent({
 
     async fetchSummarySpacing() {
       this.summaryCompact = (await getConfig()).SUMMARY_SPACING === SummarySpacing.COMPACT;
+    },
+
+    async fetchMissingFieldsNoticeColor() {
+      this.missingFieldsNoticeColor = resolveMissingFieldsNoticeColor((await getConfig()).MISSING_FIELDS_NOTICE_COLOR);
     },
 
     async fetchProject() {
@@ -4945,42 +4957,85 @@ export default defineComponent({
   color: var(--status-danger-color);
 }
 
-/* What blocks Submit, at the top of the Summary step: amber like "in progress", so it stands out without adding
- * another red to the red missing fields below. */
+/* What blocks Submit, at the top of the Summary step. One chip per step, which opens the step; on hover the DKTK
+ * lettering blue (#0047b9). No underlined links. The colours come in presets (frontend variable
+ * MISSING_FIELDS_NOTICE_COLOR), each with a title darkened until it is readable on its background (at least 5:1). */
 .summary-missing-notice {
   margin: 0 var(--form-inset) var(--space-4);
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid #f0d48a;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--notice-border);
   border-radius: 6px;
-  background: #fff8e1;
-  color: #5c4400;
+  background: var(--notice-background);
   font-size: 0.9rem;
   line-height: 1.45;
 }
+/* yellow (default): the notice's first colours */
+.summary-missing-notice--yellow {
+  --notice-background: #fff8e1;
+  --notice-border: #f0d48a;
+  --notice-title: #5c4400;
+  --notice-chip-background: #fffcf0;
+  --notice-chip-border: #f5e2ad;
+}
+/* blue: tints of the Dresden blue of the DKTK colour codes (#009ee3, DKTK-Farbcode 2022) */
+.summary-missing-notice--blue {
+  --notice-background: #e0f3fc;
+  --notice-border: #009ee3;
+  --notice-title: #006c9c;
+  --notice-chip-background: #f0f9fe;
+  --notice-chip-border: #a6ddf5;
+}
+/* red: tints of the München red of the DKTK colour codes (#f42a41) */
+.summary-missing-notice--red {
+  --notice-background: #fee5e8;
+  --notice-border: #f42a41;
+  --notice-title: #921927;
+  --notice-chip-background: #fff4f5;
+  --notice-chip-border: #ffb4bc;
+}
 .summary-missing-notice-icon {
   flex: 0 0 auto;
-  margin-top: 0.15rem;
-  color: #b7791f;
+  color: var(--notice-title);
   font-size: 1rem;
 }
 .summary-missing-notice-title {
+  margin-bottom: var(--space-2);
+  color: var(--notice-title);
   font-weight: 600;
 }
-.summary-missing-notice-list {
-  margin: var(--space-1) 0 0;
-  padding-left: 1.2rem;
+.summary-missing-notice-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
-.summary-missing-notice-list a {
-  color: inherit;
+.summary-missing-notice-step {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--notice-chip-border);
+  border-radius: 16px;
+  background: var(--notice-chip-background);
+  color: #1f2933;
+  font-size: 0.85rem;
   font-weight: 600;
-  text-decoration: underline;
+}
+.summary-missing-notice-step:hover,
+.summary-missing-notice-step:focus-visible {
+  border-color: #0047b9;
+  color: #0047b9;
+  outline: none;
+}
+.summary-missing-notice-fields {
+  color: #5b6b7c;
+  font-weight: 400;
 }
 .submit-missing-hint {
   margin-right: var(--space-3);
-  color: #8a5a00;
+  color: #5b6b7c;
   font-size: 0.85rem;
 }
 .missing-fields, .missing-fields .stepper-step-header {

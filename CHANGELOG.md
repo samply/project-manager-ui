@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ## [Unreleased]
-Needs the backend with the central approval committee (branch `feat/central-approval-committee`): release together.
+Needs project-manager (backend) 1.1.0: release and deploy both together.
 ### Added
 - Renamable UI texts (frontend variables, ops plan P69; each defaults to today's text):
   `PROJECT_STATE_LABEL_<STATE>` (the name of a phase everywhere: stepper, phase pill, dashboard, notifications,
@@ -49,6 +49,14 @@ Needs the backend with the central approval committee (branch `feat/central-appr
   Request" instead of the old "Samply.Requester"
 ### Removed
 - "Back to review" (More actions): replaced by "Request changes", which needs a message
+### Configuration
+- Needs project-manager 1.1.0 (backend): the central approval committee, "Request changes" and the email lists of
+  the configuration page call its new endpoints, and "Back to review" is gone from both
+- No new `VUE_APP_*` variable. The new frontend variables are optional, each with today's text or behaviour as
+  default, and come from the backend configuration (`FRONTEND_VARIABLES_<NAME>` in the config repositories):
+  `PROJECT_STATE_LABEL_<STATE>`, `GLANCE_PANEL_TITLE`, `SITES_PANEL_TITLE`, `PHASE_LABEL`,
+  `START_LOCAL_APPROVAL_BUTTON_TEXT`, `PHASE_STEPPER_PROJECT_ROLES`, `CENTRAL_APPROVAL_COMMITTEE_NAME`,
+  `MISSING_FIELDS_NOTICE_COLOR`. Set where needed in dktk-project-manager and cce-project-manager (`develop`)
 
 ## [1.0.2] - 2026-10-16
 ### Added

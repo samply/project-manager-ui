@@ -27,6 +27,10 @@ Needs the backend with the central approval committee (branch `feat/central-appr
   the note that the lists give emails, not the role (that needs the group in the login); entries set in the
   configuration are marked and cannot be removed here
 ### Changed
+- Draft, Summary step: the missing-fields notice shows one chip per step (step name and its missing fields; a click
+  opens the step) instead of a list of underlined links. Its colour is the frontend variable
+  `MISSING_FIELDS_NOTICE_COLOR`: `yellow` (default, also when absent or invalid), `blue` (Dresden blue of the DKTK
+  colour codes) or `red` (München red); "Complete the fields listed at the top to submit" is grey
 - The stepper of the request takes the phase names from the same place as the rest of the UI (so they follow
   `PROJECT_STATE_LABEL_<STATE>`); still shown in upper case
 - "Request changes" in the central approval: the confirmation says that the request has to pass the first phase

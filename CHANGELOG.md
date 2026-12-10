@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ## [Unreleased]
+### Fixed
+- Login no longer requests the scope `offline_access`. With Keycloak, a first login that ended with an offline token
+  left a session that the other applications (Explorer) could not use, so they asked for the e-mail address again.
 
 ## [1.1.0] - 2026-12-07
 Needs project-manager (backend) 1.1.0: release and deploy both together.

@@ -21,7 +21,10 @@ export async function getUserManager(): Promise<UserManager> {
             silent_redirect_uri: new URL('silent-renew.html', frontendUrl).toString(),
             silentRequestTimeoutInSeconds: 1,
             response_type: "code",
-            scope: "openid profile email offline_access",
+            // No offline_access: a login that creates the Keycloak session and ends with an offline token leaves a
+            // session that Keycloak no longer accepts for SSO, so the next application asks for the address again.
+            // The normal refresh token is enough for the silent renewal.
+            scope: "openid profile email",
             userStore: new WebStorageStateStore({store: window.localStorage}),
             automaticSilentRenew: true,
             revokeTokensOnSignout: true,

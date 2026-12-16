@@ -70,6 +70,10 @@ test('renamable texts: defaults, configured values, blank values ignored', () =>
     assert.equal(uiTexts.sitesPanelTitle(), 'Status');
     assert.equal(uiTexts.phaseLabel(), 'Current phase');
     assert.equal(uiTexts.startLocalApprovalButtonText(), 'Start local approval');
+    assert.equal(uiTexts.requestPdfPanelTitle(), 'Request PDF');
+    assert.equal(uiTexts.otherDocumentsPanelTitle(), 'Documents');
+    uiTexts.configureUiTexts({[UiText.OTHER_DOCUMENTS_PANEL_TITLE]: 'Additional documents'});
+    assert.equal(uiTexts.otherDocumentsPanelTitle(), 'Additional documents');
     uiTexts.configureUiTexts({[`${UiText.PROJECT_STATE_LABEL_PREFIX}LOCAL_APPROVAL`]: 'Site approval'});
     assert.equal(uiTexts.startLocalApprovalButtonText(), 'Start site approval');
     uiTexts.configureUiTexts({[UiText.START_LOCAL_APPROVAL_BUTTON_TEXT]: 'Central approval granted'});

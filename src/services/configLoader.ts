@@ -155,6 +155,10 @@ export interface FrontendConfig {
     SITES_PANEL_TITLE?: string;
     /** Label of the request's phase in the summary card; default "Phase". */
     PHASE_LABEL?: string;
+    /** Title of the card with the generated PDF of the request in the Documents tab; default "Request PDF". */
+    REQUEST_PDF_PANEL_TITLE?: string;
+    /** Title of the card for further documents in the Documents tab, also the label of its list; default "Documents". */
+    OTHER_DOCUMENTS_PANEL_TITLE?: string;
     /** Button that starts the local (site) approval; default "Start " + the phase name in a sentence ("Start local approval"). */
     START_LOCAL_APPROVAL_BUTTON_TEXT?: string;
     /**

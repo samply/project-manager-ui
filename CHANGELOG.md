@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ## [Unreleased]
+### Added
+- Renamable UI texts (frontend variables, ops plan P72): `REQUEST_PDF_PANEL_TITLE` (default "Request PDF") and
+  `OTHER_DOCUMENTS_PANEL_TITLE` (default "Documents"; also the label of the card's document list).
+### Changed
+- Documents tab: "Generate PDF for form ..." moved out of the Documents card into its own card ("Request PDF"), so it
+  is not taken for one of the uploaded documents. The list in the Documents card is labelled with the card's title
+  ("Documents:" instead of "Other documents:").
 ### Fixed
 - Login no longer requests the scope `offline_access`. With Keycloak, a first login that ended with an offline token
   left a session that the other applications (Explorer) could not use, so they asked for the e-mail address again.

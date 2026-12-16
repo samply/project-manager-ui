@@ -679,12 +679,17 @@
                           :is-file="true"/>
           </div>
         </div>
-        <div class="documents data-container mt-12" v-if="currentMenuStep === MenuStep.DOCUMENTS" style="padding: 0">
-          <div class="box-header"><span>Documents</span></div>
+        <!-- The generated PDF of the request: its own card, so it is not taken for one of the uploaded documents -->
+        <div class="documents data-container mt-12" v-if="currentMenuStep === MenuStep.DOCUMENTS && formTemplates.length > 0"
+             style="padding: 0">
+          <div class="box-header"><span>{{ requestPdfPanelTitle() }}</span></div>
           <div class="panel-body">
             <DownloadFormTemplatePdfButtons :form-templates="formTemplates" :context="context"
                                             :project-manager-backend-service="projectManagerBackendService"/>
           </div>
+        </div>
+        <div class="documents data-container mt-12" v-if="currentMenuStep === MenuStep.DOCUMENTS" style="padding: 0">
+          <div class="box-header"><span>{{ otherDocumentsPanelTitle() }}</span></div>
           <div class="panel-body panel-stack">
             <!-- File upload above URL upload, as in Publications and Final Reports. -->
             <div style="display:flex; flex-direction:column; gap: var(--space-4); width:100%">
@@ -709,7 +714,7 @@
                             :download-action="Action.DOWNLOAD_OTHER_DOCUMENT_ACTION"
                             :fetch-list-action="Action.FETCH_OTHER_DOCUMENTS_ACTION"
                             :list-bridgeheads="documentListBridgeheads" icon-class="bi bi-download"
-                            text="Other documents: " :project-manager-admin="isProjectManagerAdmin()"/>
+                            :text="`${otherDocumentsPanelTitle()}: `" :project-manager-admin="isProjectManagerAdmin()"/>
           </div>
         </div>
         <div v-if="currentMenuStep === MenuStep.NOTIFICATIONS" class="data-container mt-12">
@@ -832,6 +837,8 @@ import {
 } from "@/services/pipelineStatus";
 import {
   glancePanelTitle,
+  otherDocumentsPanelTitle,
+  requestPdfPanelTitle,
   phaseLabel,
   projectStateInSentence,
   projectStateLabel,
@@ -1492,6 +1499,8 @@ export default defineComponent({
     projectStateInSentence,
     glancePanelTitle,
     sitesPanelTitle,
+    otherDocumentsPanelTitle,
+    requestPdfPanelTitle,
     phaseLabel,
 
     updatePipelineRowWidth() {

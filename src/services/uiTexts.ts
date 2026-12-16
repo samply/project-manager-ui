@@ -14,6 +14,10 @@ export enum UiText {
     PHASE_LABEL = "PHASE_LABEL",
     /** Button that ends the central approval and starts the local (site) approval */
     START_LOCAL_APPROVAL_BUTTON_TEXT = "START_LOCAL_APPROVAL_BUTTON_TEXT",
+    /** Title of the card with the generated PDF of the request (Documents tab) */
+    REQUEST_PDF_PANEL_TITLE = "REQUEST_PDF_PANEL_TITLE",
+    /** Title of the card for further documents of any kind (Documents tab); also the label of its list */
+    OTHER_DOCUMENTS_PANEL_TITLE = "OTHER_DOCUMENTS_PANEL_TITLE",
     /** Prefix of the name of a phase: PROJECT_STATE_LABEL_<STATE>, e.g. PROJECT_STATE_LABEL_LOCAL_APPROVAL */
     PROJECT_STATE_LABEL_PREFIX = "PROJECT_STATE_LABEL_",
 }
@@ -47,6 +51,10 @@ export const glancePanelTitle = (): string => text(UiText.GLANCE_PANEL_TITLE, 'A
 export const sitesPanelTitle = (): string => text(UiText.SITES_PANEL_TITLE, 'Status');
 
 export const phaseLabel = (): string => text(UiText.PHASE_LABEL, 'Phase');
+
+export const requestPdfPanelTitle = (): string => text(UiText.REQUEST_PDF_PANEL_TITLE, 'Request PDF');
+
+export const otherDocumentsPanelTitle = (): string => text(UiText.OTHER_DOCUMENTS_PANEL_TITLE, 'Documents');
 
 export const startLocalApprovalButtonText = (): string =>
     text(UiText.START_LOCAL_APPROVAL_BUTTON_TEXT, `Start ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)}`);

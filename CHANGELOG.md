@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Documents tab: "Generate PDF for form ..." moved out of the Documents card into its own card ("Request PDF"), so it
   is not taken for one of the uploaded documents. The list in the Documents card is labelled with the card's title
   ("Documents:" instead of "Other documents:").
+- Documents tab: the "Request PDF" card is now the first card, above Publications, Final Reports and the site approval
+  (ops plan P90, wiki CCE-72).
 ### Fixed
 - Login no longer requests the scope `offline_access`. With Keycloak, a first login that ended with an offline token
   left a session that the other applications (Explorer) could not use, so they asked for the e-mail address again.

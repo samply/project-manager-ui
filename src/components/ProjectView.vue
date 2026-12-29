@@ -616,6 +616,14 @@
             />
           </div>
         </div>
+        <div class="documents data-container mt-12" v-if="currentMenuStep === MenuStep.DOCUMENTS && formTemplates.length > 0"
+             style="padding: 0">
+          <div class="box-header"><span>{{ requestPdfPanelTitle() }}</span></div>
+          <div class="panel-body">
+            <DownloadFormTemplatePdfButtons :form-templates="formTemplates" :context="context"
+                                            :project-manager-backend-service="projectManagerBackendService"/>
+          </div>
+        </div>
         <div class="documents"
              v-if="project?.state === ProjectState.FINISHED && currentMenuStep === MenuStep.DOCUMENTS">
           <div class="box-header">Publications</div>
@@ -677,15 +685,6 @@
                           :bridgehead-choices="localApprovalBridgeheadChoices"
                           :text="`Upload ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)}`" :call-refresh-context="refreshContext"
                           :is-file="true"/>
-          </div>
-        </div>
-        <!-- The generated PDF of the request: its own card, so it is not taken for one of the uploaded documents -->
-        <div class="documents data-container mt-12" v-if="currentMenuStep === MenuStep.DOCUMENTS && formTemplates.length > 0"
-             style="padding: 0">
-          <div class="box-header"><span>{{ requestPdfPanelTitle() }}</span></div>
-          <div class="panel-body">
-            <DownloadFormTemplatePdfButtons :form-templates="formTemplates" :context="context"
-                                            :project-manager-backend-service="projectManagerBackendService"/>
           </div>
         </div>
         <div class="documents data-container mt-12" v-if="currentMenuStep === MenuStep.DOCUMENTS" style="padding: 0">

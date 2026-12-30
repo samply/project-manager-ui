@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
+- Local approval with a decision per site (ops plan P90, wiki CCE-74; needs a backend with `localApprovalState`): the
+  card in the Documents tab asks for "Accepted" or "Rejected" and the document, which is required for the applicant and
+  optional for the site's admin and the project manager. The site overview shows accepted green, rejected red and
+  pending amber (not provided, if `LOCAL_APPROVAL_REQUIRED` is not `true`), with the download of the document. The query
+  of a site that rejected cannot be sent; with `LOCAL_APPROVAL_REQUIRED=true` only an accepted site gets it, no longer
+  any site with a document.
 - Renamable UI texts (frontend variables, ops plan P72): `REQUEST_PDF_PANEL_TITLE` (default "Request PDF") and
   `OTHER_DOCUMENTS_PANEL_TITLE` (default "Documents"; also the label of the card's document list).
 ### Changed

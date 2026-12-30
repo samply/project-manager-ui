@@ -91,6 +91,8 @@ export enum Action {
     FETCH_OUTPUT_FORMATS_ACTION = "FETCH_OUTPUT_FORMATS",
     UPLOAD_DESCRIPTION_ACTION = "UPLOAD_DESCRIPTION",
     UPLOAD_VOTUM_ACTION = "UPLOAD_VOTUM",
+    ACCEPT_LOCAL_APPROVAL_ACTION = "ACCEPT_LOCAL_APPROVAL",
+    REJECT_LOCAL_APPROVAL_ACTION = "REJECT_LOCAL_APPROVAL",
     UPLOAD_LOCAL_APPROVAL_ACTION = "UPLOAD_LOCAL_APPROVAL",
     DOWNLOAD_LOCAL_APPROVAL_ACTION = "DOWNLOAD_LOCAL_APPROVAL",
     FETCH_LOCAL_APPROVAL_DESCRIPTION_ACTION = "FETCH_LOCAL_APPROVAL_DESCRIPTION",
@@ -378,6 +380,13 @@ export enum ProjectBridgeheadState {
     REJECTED = "REJECTED"
 }
 
+// The decision of a site in its local approval
+export enum LocalApprovalState {
+    CREATED = "CREATED",
+    ACCEPTED = "ACCEPTED",
+    REJECTED = "REJECTED"
+}
+
 export interface Bridgehead {
     bridgehead: string;
     humanReadable?: string;
@@ -388,6 +397,8 @@ export interface Bridgehead {
     modifiedAt?: string;
     creatorState?: UserProjectState;
     state?: ProjectBridgeheadState;
+    // Absent if the deployment has no local approval (backend module LOCAL_APPROVAL)
+    localApprovalState?: LocalApprovalState;
     executions?: BridgeheadExecution[];
 }
 
@@ -1179,10 +1190,10 @@ export class ProjectManagerBackendService {
             config.responseType = 'blob';
         }
 
-        // If this is an upload, send it as multipart/form-data
-        if (endpoint.includes('upload')) {
+        // An upload, or an action with an optional document that has one: send it as multipart/form-data
+        const uploadFile = params.get(PmRequestParameter.DOCUMENT);
+        if (endpoint.includes('upload') || uploadFile) {
             config.headers!["Content-Type"] = 'multipart/form-data';
-            const uploadFile = params.get(PmRequestParameter.DOCUMENT);
             if (!uploadFile) throw new Error("Upload file not provided");
             params.delete(PmRequestParameter.DOCUMENT);
 

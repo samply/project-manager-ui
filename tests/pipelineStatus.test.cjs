@@ -10,6 +10,7 @@ const compiled = ts.transpileModule(source, {compilerOptions: {module: ts.Module
 const enumOf = values => Object.fromEntries(values.map(value => [value, value]));
 const ProjectState = enumOf(['DRAFT', 'REVIEW', 'CENTRAL_APPROVAL', 'LOCAL_APPROVAL', 'DEVELOP', 'PILOT', 'FINAL',
     'FINISHED', 'REJECTED', 'ARCHIVED']);
+const LocalApprovalState = enumOf(['CREATED', 'ACCEPTED', 'REJECTED']);
 // The renamable texts (uiTexts.ts) are loaded for real: the tooltips use the deployment's name of the phase
 const loadModule = (file, moduleRequire) => {
     const code = ts.transpileModule(fs.readFileSync(require.resolve(file), 'utf8'),
@@ -19,44 +20,60 @@ const loadModule = (file, moduleRequire) => {
     return moduleContext.exports;
 };
 const uiTexts = loadModule('../src/services/uiTexts.ts', path => {
-    if (path === '@/services/projectManagerBackendService') return {ProjectState};
+    if (path === '@/services/projectManagerBackendService') return {LocalApprovalState, ProjectState};
     throw new Error(`Unexpected import: ${path}`);
 });
 const {UiText} = uiTexts;
 const requireStub = path => {
     if (path === '@/services/uiTexts') return uiTexts;
     if (path === '@/services/projectManagerBackendService') {
-        return {ProjectState, ProjectBridgeheadState: enumOf(['ACCEPTED']), UserProjectState: enumOf(['ACCEPTED', 'REJECTED'])};
+        return {LocalApprovalState, ProjectState, ProjectBridgeheadState: enumOf(['ACCEPTED']), UserProjectState: enumOf(['ACCEPTED', 'REJECTED'])};
     }
     throw new Error(`Unexpected import: ${path}`);
 };
 const context = {exports: {}, require: requireStub, Map, Set, Array};
 vm.runInNewContext(compiled.outputText, context);
-const {classifyLocalApproval} = context.exports;
+const {classifyLocalApproval, isBlockedByLocalApproval} = context.exports;
 
-test('an uploaded local approval is done', () => {
-    assert.equal(classifyLocalApproval(true, 'LOCAL_APPROVAL', true).classification, 'done');
+test('an accepted local approval is done, a rejected one failed, required or not', () => {
+    [true, false].forEach(required => {
+        assert.equal(classifyLocalApproval('ACCEPTED', 'LOCAL_APPROVAL', required).classification, 'done');
+        assert.equal(classifyLocalApproval('REJECTED', 'LOCAL_APPROVAL', required).classification, 'failed');
+    });
+    assert.equal(classifyLocalApproval('REJECTED', 'FINAL', false).tooltip, 'Local approval rejected');
+});
+
+test('a rejection always blocks the query, a missing decision only if it is required', () => {
+    assert.equal(isBlockedByLocalApproval('REJECTED', false), true);
+    assert.equal(isBlockedByLocalApproval('REJECTED', true), true);
+    assert.equal(isBlockedByLocalApproval('CREATED', true), true);
+    assert.equal(isBlockedByLocalApproval('CREATED', false), false);
+    assert.equal(isBlockedByLocalApproval('ACCEPTED', true), false);
+});
+
+test('without local approval in the deployment nothing blocks the query', () => {
+    assert.equal(isBlockedByLocalApproval(undefined, true), false);
 });
 
 test('before the local approval phase it has not started', () => {
     ['REVIEW', 'CENTRAL_APPROVAL', undefined].forEach(state =>
-        assert.equal(classifyLocalApproval(false, state, true).classification, 'grey'));
+        assert.equal(classifyLocalApproval('CREATED', state, true).classification, 'grey'));
 });
 
-test('missing from the local approval phase on: red if required, else not provided', () => {
+test('without decision from the local approval phase on: pending if required, else not provided', () => {
     ['LOCAL_APPROVAL', 'FINAL'].forEach(state => {
-        assert.equal(classifyLocalApproval(false, state, true).classification, 'failed');
-        assert.equal(classifyLocalApproval(false, state, false).classification, 'not_required');
+        assert.equal(classifyLocalApproval('CREATED', state, true).classification, 'warning');
+        assert.equal(classifyLocalApproval('CREATED', state, false).classification, 'not_required');
     });
 });
 
-test('the tooltips of a missing local approval use the name of the phase', () => {
+test('the tooltips of a local approval without decision use the name of the phase', () => {
     uiTexts.configureUiTexts({});
-    assert.equal(classifyLocalApproval(false, 'FINAL', true).tooltip, 'Local approval missing');
-    assert.equal(classifyLocalApproval(false, 'FINAL', false).tooltip, 'No local approval provided');
+    assert.equal(classifyLocalApproval('CREATED', 'FINAL', true).tooltip, 'Local approval pending');
+    assert.equal(classifyLocalApproval('CREATED', 'FINAL', false).tooltip, 'No local approval provided');
     uiTexts.configureUiTexts({[`${UiText.PROJECT_STATE_LABEL_PREFIX}LOCAL_APPROVAL`]: ' Site approval '});
-    assert.equal(classifyLocalApproval(false, 'FINAL', true).tooltip, 'Site approval missing');
-    assert.equal(classifyLocalApproval(false, 'FINAL', false).tooltip, 'No site approval provided');
+    assert.equal(classifyLocalApproval('CREATED', 'FINAL', true).tooltip, 'Site approval pending');
+    assert.equal(classifyLocalApproval('CREATED', 'FINAL', false).tooltip, 'No site approval provided');
     uiTexts.configureUiTexts({});
 });
 

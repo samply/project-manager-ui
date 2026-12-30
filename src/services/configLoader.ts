@@ -137,9 +137,10 @@ export interface FrontendConfig {
     CREATE_REQUEST_DEFAULT_QUERY_FORMAT?: string;
     /**
      * "true": every site needs its local approval (with the backend's module LOCAL_APPROVAL). The request is not
-     * offered to skip the local approval, a missing local approval is shown red, and a site's bridgehead admin is not
-     * offered to send the query before its local approval is there. Only in the UI: the backend does not enforce it.
-     * Any other value or absent: a missing local approval is shown as "not provided".
+     * offered to skip the local approval, a local approval without a decision is shown as pending, and a site's
+     * bridgehead admin is not offered to send the query before the site has accepted. Only in the UI: the backend does
+     * not enforce it. Any other value or absent: without a decision it is shown as "not provided" and does not block.
+     * A site that rejected never gets the query, with any value (UI and backend).
      */
     LOCAL_APPROVAL_REQUIRED?: string;
     /** Name of the central approval committee shown to the users (CCE: "CCE Central Initial Review Committee"); default "Central Approval Committee". */

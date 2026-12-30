@@ -2,7 +2,7 @@
 // default, so a deployment without the variable looks as before. Set once at start-up (main.ts, before the app is
 // mounted), so the getters below are synchronous.
 import type {FrontendConfig} from "@/services/configLoader";
-import {ProjectState} from "@/services/projectManagerBackendService";
+import {LocalApprovalState, ProjectState} from "@/services/projectManagerBackendService";
 
 /** The frontend variables of the renamable texts (without the prefix FRONTEND_VARIABLES_). */
 export enum UiText {
@@ -45,6 +45,14 @@ export const projectStateInSentence = (state: ProjectState): string => {
     const label = projectStateLabel(state);
     return label.charAt(0).toLowerCase() + label.slice(1);
 };
+
+const LOCAL_APPROVAL_STATE_LABELS: Record<LocalApprovalState, string> = {
+    [LocalApprovalState.CREATED]: 'Pending',
+    [LocalApprovalState.ACCEPTED]: 'Accepted',
+    [LocalApprovalState.REJECTED]: 'Rejected'
+};
+
+export const localApprovalStateLabel = (state: LocalApprovalState): string => LOCAL_APPROVAL_STATE_LABELS[state];
 
 export const glancePanelTitle = (): string => text(UiText.GLANCE_PANEL_TITLE, 'At a Glance');
 

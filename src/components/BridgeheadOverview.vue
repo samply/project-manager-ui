@@ -173,7 +173,7 @@ interface SiteTimeline {
       type: Boolean,
       required: true
     },
-    // Whether each site (bridgehead id) has its local approval; null: no local approval step (module disabled)
+    // Whether each site (bridgehead id) has a document of its local approval; null: no local approval (module disabled)
     localApprovals: {
       type: Object as PropType<Record<string, boolean> | null>,
       default: null
@@ -296,13 +296,12 @@ export default class BridgeheadOverview extends Vue {
           : undefined
     });
 
-    if (this.localApprovals) {
-      const exists = this.localApprovals[bridgehead.bridgehead] === true;
+    if (bridgehead.localApprovalState) {
       steps.push({
         key: StatusStepKey.LOCAL_APPROVAL,
         label: projectStateLabel(ProjectState.LOCAL_APPROVAL),
-        ...classifyLocalApproval(exists, this.project?.state, this.localApprovalRequired),
-        downloadAction: exists ? Action.DOWNLOAD_LOCAL_APPROVAL_ACTION : undefined
+        ...classifyLocalApproval(bridgehead.localApprovalState, this.project?.state, this.localApprovalRequired),
+        downloadAction: this.localApprovals?.[bridgehead.bridgehead] ? Action.DOWNLOAD_LOCAL_APPROVAL_ACTION : undefined
       });
     }
 

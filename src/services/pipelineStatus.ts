@@ -1,5 +1,6 @@
 import {
   Bridgehead,
+  LocalApprovalState,
   Project,
   ProjectBridgeheadState,
   ProjectState,
@@ -86,17 +87,26 @@ export function creatorStatusOfBridgehead(project?: Project, bridgehead?: Bridge
 const LOCAL_APPROVAL_EXPECTED_STATES = [ProjectState.LOCAL_APPROVAL, ProjectState.DEVELOP, ProjectState.PILOT,
   ProjectState.FINAL, ProjectState.FINISHED];
 
-// A site's local approval: done once uploaded; before the local approval phase not started yet; afterwards missing -
-// red if the deployment requires it (frontend variable LOCAL_APPROVAL_REQUIRED), else "not provided". The same for
-// the bridgehead overview and the single-bridgehead status.
-export function classifyLocalApproval(exists: boolean, projectState: ProjectState | undefined, required: boolean):
+// A site's local approval: green once accepted, red once rejected; without a decision not started yet before the local
+// approval phase, afterwards pending (amber) if the deployment requires it (frontend variable
+// LOCAL_APPROVAL_REQUIRED), else "not provided". The same for the bridgehead overview and the single-bridgehead status.
+export function classifyLocalApproval(state: LocalApprovalState, projectState: ProjectState | undefined, required: boolean):
     { classification: PipelineClassification, tooltip?: string } {
-  if (exists) return {classification: 'done'};
+  if (state === LocalApprovalState.ACCEPTED) return {classification: 'done'};
+  if (state === LocalApprovalState.REJECTED) {
+    return {classification: 'failed', tooltip: `${projectStateLabel(ProjectState.LOCAL_APPROVAL)} rejected`};
+  }
   if (!projectState || !LOCAL_APPROVAL_EXPECTED_STATES.includes(projectState)) return {classification: 'grey'};
-  // The deployment's name of the phase (uiTexts.ts): "Local approval missing", "No local approval provided"
+  // The deployment's name of the phase (uiTexts.ts): "Local approval pending", "No local approval provided"
   return required
-      ? {classification: 'failed', tooltip: `${projectStateLabel(ProjectState.LOCAL_APPROVAL)} missing`}
+      ? {classification: 'warning', tooltip: `${projectStateLabel(ProjectState.LOCAL_APPROVAL)} pending`}
       : {classification: 'not_required', tooltip: `No ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)} provided`};
+}
+
+// Whether the query cannot be sent to a site: it rejected, or it has not accepted yet and the deployment requires it.
+// The backend checks the rejection too. Without local approval in the deployment there is no state, so nothing blocks.
+export function isBlockedByLocalApproval(state: LocalApprovalState | undefined, required: boolean): boolean {
+  return state === LocalApprovalState.REJECTED || (required && state === LocalApprovalState.CREATED);
 }
 
 // "Next" is the first still-grey (untouched) step found after the last step

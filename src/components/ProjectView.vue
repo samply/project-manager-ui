@@ -72,7 +72,14 @@
                     <div class="next-step-title">Wait for the {{ projectStateInSentence(ProjectState.LOCAL_APPROVAL) }}</div>
                     <p class="next-step-text">
                       The query can be sent to <b>{{ sitesWaitingForLocalApproval.join(', ') }}</b> once the
-                      {{ projectStateInSentence(ProjectState.LOCAL_APPROVAL) }} of the site is uploaded.
+                      site has accepted it.
+                    </p>
+                  </div>
+                  <div v-if="sitesWithRejectedLocalApproval.length > 0" class="next-step-item">
+                    <div class="next-step-title">{{ projectStateLabel(ProjectState.LOCAL_APPROVAL) }} rejected</div>
+                    <p class="next-step-text">
+                      The query cannot be sent to <b>{{ sitesWithRejectedLocalApproval.join(', ') }}</b>: the
+                      {{ projectStateInSentence(ProjectState.LOCAL_APPROVAL) }} was rejected.
                     </p>
                   </div>
                   <!-- Ordered by nextStepEntries: the actions, inviting users, the remaining instructions (the
@@ -674,17 +681,15 @@
                           :is-file="false"/>
           </div>
         </div>
-        <!-- One document per site, uploaded by the applicant, the site's bridgehead admin or the project manager -->
+        <!-- The decision of each site, entered by the applicant, the site's bridgehead admin or the project manager -->
         <div class="documents data-container mt-12" v-if="showLocalApprovalCard && currentMenuStep === MenuStep.DOCUMENTS">
           <div class="box-header"><span>{{ projectStateLabel(ProjectState.LOCAL_APPROVAL) }}</span></div>
           <div class="panel-body panel-stack">
-            <UploadButton :context="context"
-                          :project-manager-backend-service="projectManagerBackendService"
-                          :module="Module.PROJECT_DOCUMENTS_MODULE"
-                          :upload-action="Action.UPLOAD_LOCAL_APPROVAL_ACTION"
-                          :bridgehead-choices="localApprovalBridgeheadChoices"
-                          :text="`Upload ${projectStateInSentence(ProjectState.LOCAL_APPROVAL)}`" :call-refresh-context="refreshContext"
-                          :is-file="true"/>
+            <LocalApprovalDecision :context="context"
+                                   :project-manager-backend-service="projectManagerBackendService"
+                                   :bridgeheads="localApprovalBridgeheadChoices"
+                                   :bridgeheads-with-optional-document="fetchActingBridgeheads([ProjectRole.BRIDGEHEAD_ADMIN])"
+                                   :call-refresh-context="refreshBridgeheadsAndContext"/>
           </div>
         </div>
         <div class="documents data-container mt-12" v-if="currentMenuStep === MenuStep.DOCUMENTS" style="padding: 0">
@@ -760,6 +765,7 @@ import {
   ProjectAndForms,
   ProjectConfigurationSelectionType,
   ProjectDocument,
+  LocalApprovalState,
   ProjectBridgeheadState,
   ProjectManagerBackendService,
   ProjectManagerContext,
@@ -783,6 +789,7 @@ import ContextInfoBox from "@/components/ContextInfoBox.vue";
 import NotificationBox from "@/components/Notification.vue";
 import UserInput from "@/components/UserInput.vue";
 import UploadButton from "@/components/UploadButton.vue";
+import LocalApprovalDecision from "@/components/LocalApprovalDecision.vue";
 import DocumentsTable from "@/components/DocumentsTable.vue";
 import BridgeheadOverview from "@/components/BridgeheadOverview.vue";
 import BridgeheadContacts from "@/components/BridgeheadContacts.vue";
@@ -827,6 +834,7 @@ import {BridgeheadOverviewHeader, StatusStepKey} from "@/services/BridgeheadOver
 import {
   assignPipelineVisuals,
   classifyLocalApproval,
+  isBlockedByLocalApproval,
   classifyStateCircle,
   creatorStatusOfBridgehead,
   describeCreatorStatus,
@@ -975,7 +983,7 @@ export default defineComponent({
     },
     // Something in the "Next step" card for this user
     hasNextStep(): boolean {
-      return this.pendingReviewSites.length > 0 || this.sitesWaitingForLocalApproval.length > 0
+      return this.pendingReviewSites.length > 0 || this.sitesBlockedByLocalApproval.length > 0
           || this.nextStepGroupsVisible.includes(true) || !!this.inviteNote;
     },
     // Nothing for this user anywhere: no card action, no Actions card button, no remaining TODO. Not in a
@@ -1014,12 +1022,20 @@ export default defineComponent({
           ? this.visibleBridgeheads
           : this.fetchActingBridgeheads([ProjectRole.BRIDGEHEAD_ADMIN]);
     },
-    // A bridgehead admin's sites in the final phase that wait for their required local approval before the query
-    // can be sent (frontend variable LOCAL_APPROVAL_REQUIRED; the backend does not check it)
-    sitesWaitingForLocalApproval(): string[] {
+    // A bridgehead admin's sites in the final phase whose query is blocked by their local approval
+    sitesBlockedByLocalApproval(): Bridgehead[] {
       if (this.project?.state !== ProjectState.FINAL) return [];
       return actingBridgeheads(this.visibleBridgeheads, this.bridgeheadRoles, [], [ProjectRole.BRIDGEHEAD_ADMIN])
-          .filter(bridgehead => (bridgehead.executions ?? []).length > 0 && this.isQueryBlockedByLocalApproval(bridgehead))
+          .filter(bridgehead => (bridgehead.executions ?? []).length > 0 && this.isQueryBlockedByLocalApproval(bridgehead));
+    },
+    sitesWaitingForLocalApproval(): string[] {
+      return this.sitesBlockedByLocalApproval
+          .filter(bridgehead => bridgehead.localApprovalState !== LocalApprovalState.REJECTED)
+          .map(bridgehead => bridgehead.humanReadable ?? bridgehead.bridgehead);
+    },
+    sitesWithRejectedLocalApproval(): string[] {
+      return this.sitesBlockedByLocalApproval
+          .filter(bridgehead => bridgehead.localApprovalState === LocalApprovalState.REJECTED)
           .map(bridgehead => bridgehead.humanReadable ?? bridgehead.bridgehead);
     },
     showPeopleCard(): boolean {
@@ -1131,13 +1147,12 @@ export default defineComponent({
       });
 
       // As in the bridgehead overview
-      if (this.localApprovals) {
-        const existsLocalApproval = this.localApprovals[this.statusBridgehead.bridgehead] === true;
+      if (this.statusBridgehead.localApprovalState) {
         classifiedSteps.push({
           key: StatusStepKey.LOCAL_APPROVAL,
           label: projectStateLabel(ProjectState.LOCAL_APPROVAL),
-          ...classifyLocalApproval(existsLocalApproval, this.project?.state, this.localApprovalRequired),
-          downloadAction: existsLocalApproval ? Action.DOWNLOAD_LOCAL_APPROVAL_ACTION : undefined
+          ...classifyLocalApproval(this.statusBridgehead.localApprovalState, this.project?.state, this.localApprovalRequired),
+          downloadAction: this.localApprovals?.[this.statusBridgehead.bridgehead] ? Action.DOWNLOAD_LOCAL_APPROVAL_ACTION : undefined
         });
       }
 
@@ -1274,6 +1289,7 @@ export default defineComponent({
     BridgeheadOverview,
     BridgeheadContacts,
     DocumentsTable,
+    LocalApprovalDecision,
     UploadButton,
     UserInput,
     NotificationBox,
@@ -1366,7 +1382,7 @@ export default defineComponent({
       anyMoreActionVisible: false,
       canStartDevelopPhase: false,
       canStartLocalApproval: false,
-      // Whether each site (bridgehead id) has its local approval; null without the local approval step
+      // Whether each site (bridgehead id) has a document of its local approval; null without the local approval step
       localApprovals: null as Record<string, boolean> | null,
       localApprovalRequired: false,
       phaseStepperProjectRoles: [ProjectRole.PROJECT_MANAGER_ADMIN] as ProjectRole[],
@@ -1943,8 +1959,8 @@ export default defineComponent({
 
     // The bridgeheads, then the page's data (fetchVisibleBridgeheads refreshes the context). The polling service loads
     // the bridgeheads itself and then decides whether to keep polling.
-    // Whether each site has its local approval, in one request to the backend; a site whose answer is missing (not
-    // allowed yet or failed) has none. Shared by the bridgehead overview, the status and the bridgehead admin's buttons.
+    // Whether each site has a document of its local approval, in one request to the backend; a site whose answer is
+    // missing (not allowed yet or failed) has none. Shared by the bridgehead overview and the status.
     async loadLocalApprovals(): Promise<void> {
       if (!this.localApprovalEnabled) {
         this.localApprovals = null;
@@ -1960,8 +1976,7 @@ export default defineComponent({
     },
 
     isQueryBlockedByLocalApproval(bridgehead: Bridgehead): boolean {
-      return this.localApprovalRequired && this.localApprovals !== null
-          && this.localApprovals[bridgehead.bridgehead] !== true;
+      return isBlockedByLocalApproval(bridgehead.localApprovalState, this.localApprovalRequired);
     },
 
     refreshBridgeheadsAndContext() {
